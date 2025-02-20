@@ -148,7 +148,7 @@ class CategoriesRepository {
       const categoryResponse = await client.query(
         `
             UPDATE categories
-            SET title = $2, image = $3
+            SET title = $2, image = $3, slug = $4
             WHERE id = $1
             RETURNING *
         `,

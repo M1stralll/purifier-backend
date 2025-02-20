@@ -363,21 +363,21 @@ class ProductsRepository {
       // TODO: Do validation if brandId, categoryId, subCategoryId  does no exist
 
       const productResponse = await client.query(
-        `UPDATE 
-                        products SET title = $2,
-            description = $3,
-            characteristics = $4,
-            points = $5,
-            price = $6,
-            "brandId" = $7,
-            "categoryId" = $8,
-            "subCategoryId" = $9,
-            "short_description" = $10,
-             slug = $11,
-             delivery = $12,
-             payment = $13,
-
-                WHERE id = $1 RETURNING * `,
+        `UPDATE products SET 
+      title = $2,
+      description = $3,
+      characteristics = $4,
+      points = $5,
+      price = $6,
+      "brandId" = $7,
+      "categoryId" = $8,
+      "subCategoryId" = $9,
+      "short_description" = $10,
+      slug = $11,
+      delivery = $12,
+      payment = $13
+  WHERE id = $1 
+  RETURNING *`,
         [
           id,
           productData.title,
