@@ -250,6 +250,7 @@ class ProductsRepository {
       console.log(
         productData.title,
         productData.description,
+        productData.slug,
         productData.characteristics,
         productData.points,
         productData.price,
@@ -257,7 +258,6 @@ class ProductsRepository {
         productData.categoryId,
         productData.subCategoryId,
         productData.shortDescription,
-        productData.slug,
         productData.delivery,
         productData.payment,
       );
@@ -265,10 +265,12 @@ class ProductsRepository {
       // TODO: Do validation if brandId, categoryId, subCategoryId  does no exist
 
       const productResponse = await client.query(
-        `INSERT INTO products(title, description, characteristics, points, price, "brandId", "categoryId", "subCategoryId", "short_description") VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING * `,
+        `INSERT INTO products(title, description, slug, characteristics, points, price, "brandId", "categoryId", "subCategoryId", "short_description") 
+   VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
         [
           productData.title,
           productData.description,
+          productData.slug,
           productData.characteristics,
           productData.points,
           productData.price,
