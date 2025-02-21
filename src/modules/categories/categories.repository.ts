@@ -116,15 +116,15 @@ class CategoriesRepository {
         `
               INSERT INTO categories (
                 title,
-                slug,
-                image
+                image,
+                slug
               ) VALUES (
                 $1,
                 $2,
                 $3
               ) RETURNING *
             `,
-        [categoryData.title, categoryData.slug, categoryData.image],
+        [categoryData.title, categoryData.image, categoryData.slug],
       );
 
       const categoryEntity = categoryResponse.rows[0];
