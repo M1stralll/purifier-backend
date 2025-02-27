@@ -85,9 +85,9 @@ export class SubCategoriesRepository {
               INSERT INTO sub_categories (
                 title,
                 image,
-                description, 
                 slug,
-                "categoryId"
+                "categoryId",
+                description
               ) VALUES (
                 $1,
                 $2,
@@ -98,10 +98,10 @@ export class SubCategoriesRepository {
             `,
         [
           categoryData.title,
-          categoryData.slug,
-          categoryData.description,
           categoryData.image,
+          categoryData.slug,
           categoryData.categoryId,
+          categoryData.description,
         ],
       );
 
