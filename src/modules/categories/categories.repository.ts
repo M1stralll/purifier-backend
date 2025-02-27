@@ -152,7 +152,7 @@ class CategoriesRepository {
             WHERE id = $1
             RETURNING *
         `,
-        [id, categoryData.title, categoryData.slug, categoryData.image],
+        [id, categoryData.title, categoryData.image, categoryData.slug],
       );
       const categoryEntity = categoryResponse.rows[0];
       if (!categoryEntity) {
