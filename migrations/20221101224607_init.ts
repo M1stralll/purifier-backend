@@ -1,5 +1,4 @@
-import { Knex } from "knex";
-
+import { Knex } from 'knex';
 
 export async function up(knex: Knex): Promise<void> {
   return knex.raw(`
@@ -9,15 +8,14 @@ export async function up(knex: Knex): Promise<void> {
       description text NOT NULL,
       characteristics text NOT NULL,
       points text NOT NULL,
-      price integer
+      price integer,
+      image text
     )
   `);
 }
-
 
 export async function down(knex: Knex): Promise<void> {
   return knex.raw(`
     DROP TABLE products
   `);
 }
-
