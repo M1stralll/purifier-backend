@@ -14,6 +14,7 @@ export interface ProductModelData {
   slug: string;
   payment: string;
   delivery: string;
+  images: string[];
 }
 
 export class ProductModel {
@@ -27,6 +28,7 @@ export class ProductModel {
   shortDescription: string | null;
   payment: string;
   delivery: string;
+  images: string[];
 
   @Exclude()
   brandId: number | null;
@@ -51,5 +53,6 @@ export class ProductModel {
     this.payment = productData.payment;
     this.delivery = productData.delivery;
     this.shortDescription = productData['short_description'];
+    this.images = productData.images;
   }
 }

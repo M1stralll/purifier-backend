@@ -9,7 +9,7 @@ export async function up(knex: Knex): Promise<void> {
       characteristics text NOT NULL,
       points text NOT NULL,
       price integer,
-      image text
+      images text
     )
   `);
 }
