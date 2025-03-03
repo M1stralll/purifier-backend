@@ -19,14 +19,14 @@ class CategoriesRepository {
     const databaseResponse = await this.databaseService.runQuery(
       `SELECT id,
               title,
-              image AS "image",
+              CONCAT('${domain}/', image) AS "image",
               (
                   SELECT json_agg(json_build_object(
-                          'id', sub_categories.id,
-                          'title', sub_categories.title,
-                          'description', sub_categories.description,
-                          'slug', sub_categories.slug,
-                          'categoryId', sub_categories."categoryId",
+                          'id', "id",
+                          'title', "title",
+                          'description', "description",
+                          'slug', "slug",
+                          'categoryId', "categoryId",
                           'image', CONCAT('${domain}/', sub_categories.image)
                                   ))
                   FROM sub_categories
@@ -53,14 +53,14 @@ class CategoriesRepository {
       `SELECT id,
               title,
               slug,
-              image AS "image",
+              CONCAT('${domain}/', image) AS "image",
               (
                   SELECT json_agg(json_build_object(
-                          'id', sub_categories.id,
-                          'title', sub_categories.title,
-                          'slug', sub_categories.slug,
-                          'description', sub_categories.description,
-                          'categoryId', sub_categories."categoryId",
+                          'id', "id",
+                          'title', "title",
+                          'slug', "slug",
+                          'description', "description",
+                          'categoryId', "categoryId",
                           'image', CONCAT('${domain}/', sub_categories.image)
                                   ))
                   FROM sub_categories
@@ -86,14 +86,14 @@ class CategoriesRepository {
       `SELECT id,
               title,
               slug,
-              image AS "image",
+              CONCAT('${domain}/', image) AS "image",
               (
                   SELECT json_agg(json_build_object(
-                          'id', sub_categories.id,
-                          'title', sub_categories.title,
-                          'description', sub_categories.description,
-                          'slug', sub_categories.slug,
-                          'categoryId', sub_categories."categoryId",
+                          'id', "id",
+                          'title', "title",
+                          'slug', "slug",
+                          'description', "description",
+                          'categoryId', "categoryId",
                           'image', CONCAT('${domain}/', sub_categories.image)
                                   ))
                   FROM sub_categories
