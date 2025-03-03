@@ -3,15 +3,15 @@ import UsersRepository from './users.repository';
 
 @Injectable()
 class UsersService {
-    constructor(private readonly usersRepository: UsersRepository) { }
+  constructor(private readonly usersRepository: UsersRepository) {}
 
-    async getByLogin(login: string) {
-        return this.usersRepository.getByLogin(login);
-    }
+  async getByLogin(login: string) {
+    return this.usersRepository.getByLogin(login);
+  }
 
-    async getById(id: number) {
-        return this.usersRepository.getById(id);
-    }
+  async getById(id: number) {
+    return this.usersRepository.getById(id);
+  }
 }
 
 export default UsersService;

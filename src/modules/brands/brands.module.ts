@@ -5,11 +5,8 @@ import BrandsController from './brands.controller';
 import { ConfigModule } from '@nestjs/config';
 
 @Module({
-    imports: [ConfigModule],
-    controllers: [BrandsController],
-    providers: [
-        BrandsService,
-        BrandsRepository,
-    ],
+  imports: [ConfigModule],
+  controllers: [BrandsController],
+  providers: [BrandsService, BrandsRepository],
 })
-export class BrandsModule { }
+export class BrandsModule {}

@@ -1,5 +1,4 @@
-import { Knex } from "knex";
-
+import { Knex } from 'knex';
 
 export async function up(knex: Knex): Promise<void> {
   await knex.raw(`
@@ -8,11 +7,12 @@ export async function up(knex: Knex): Promise<void> {
       title text NOT NULL,
       image text
     );
-    `)
+    `);
 
-  await knex.raw(`ALTER TABLE products ADD COLUMN "categoryId" int REFERENCES categories(id)`)
+  await knex.raw(
+    `ALTER TABLE products ADD COLUMN "categoryId" int REFERENCES categories(id)`,
+  );
 }
-
 
 export async function down(knex: Knex): Promise<void> {
   await knex.raw(`
@@ -21,4 +21,3 @@ export async function down(knex: Knex): Promise<void> {
     `);
   await knex.raw(`DROP TABLE categories`);
 }
-

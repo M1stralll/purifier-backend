@@ -1,4 +1,99 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import path from 'path';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { v4 } from 'uuid';
 
 @Injectable()
-export class FilesService { }
+export class FilesService {
+  private s3Client: S3Client;
+  private bucketName: string;
+
+  constructor(private readonly configService: ConfigService) {
+    this.s3Client = new S3Client({
+      credentials: {
+        accessKeyId: this.configService.get<string>('SELECTEL_ACCESS_KEY'),
+        secretAccessKey: this.configService.get<string>('SELECTEL_SECRET_KEY'),
+      },
+      endpoint: this.configService.get<string>('SELECTEL_ENDPOINT'),
+      forcePathStyle: true,
+      region: 'ru-1',
+    });
+    this.bucketName = this.configService.get<string>('SELECTEL_BUCKET_NAME');
+  }
+
+  async uploadFile(file: any) {
+    const fileKey = `${v4()}${path.extname(file.originalname)}`;
+
+    const params = {
+      Bucket: this.bucketName,
+      Key: fileKey,
+      Body: file.buffer,
+      ContentType: file.mimetype,
+    };
+
+    try {
+      const command = new PutObjectCommand(params);
+      await this.s3Client.send(command);
+      return {
+        url: `https://s3.storage.selcloud.ru/${this.bucketName}/${fileKey}`,
+        key: fileKey,
+      };
+    } catch (error) {
+      console.log(error);
+      throw new InternalServerErrorException('Failed to upload file to S3');
+    }
+  }
+
+  async deleteFile(fileKey: string) {
+    const params = {
+      Bucket: this.bucketName,
+      Key: fileKey,
+    };
+
+    try {
+      const command = new DeleteObjectCommand(params);
+      await this.s3Client.send(command);
+    } catch (error) {
+      throw new InternalServerErrorException('Failed to delete file from S3');
+    }
+  }
+
+  async getFileMetadata(fileKey: string) {
+    const params = {
+      Bucket: this.bucketName,
+      Key: fileKey,
+    };
+
+    try {
+      const command = new HeadObjectCommand(params);
+      const data = await this.s3Client.send(command);
+      return data;
+    } catch (error) {
+      throw new InternalServerErrorException(
+        'Failed to retrieve file metadata from S3',
+      );
+    }
+  }
+
+  async getFile(fileKey: string) {
+    const params = {
+      Bucket: this.bucketName,
+      Key: fileKey,
+    };
+
+    try {
+      const command = new GetObjectCommand(params);
+      const data = await this.s3Client.send(command);
+      return data;
+    } catch (error) {
+      throw new InternalServerErrorException('Failed to retrieve file from S3');
+    }
+  }
+}
