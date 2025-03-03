@@ -52,7 +52,7 @@ class CategoriesRepository {
       `SELECT id, 
         title,
         slug,
-        image as "image",
+        image AS "image",
         (SELECT json_agg(json_build_object(
           'id', "id",
           'title', "title",
@@ -84,7 +84,7 @@ class CategoriesRepository {
       `SELECT id, 
         title,
         slug,
-        image as "image",
+        image AS "image",
         (SELECT json_agg(json_build_object(
           'id', "id",
           'title', "title",
