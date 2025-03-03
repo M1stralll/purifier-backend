@@ -22,13 +22,13 @@ class CategoriesRepository {
               image AS "image",
               (
                   SELECT json_agg(json_build_object(
-                    'id', "id",
-                    'title', "title",
-                    'description', "description",
-                    'slug', "slug",
-                    'categoryId', "categoryId",
-                    'image', CONCAT('${domain}/', "image"),
-                ))
+                          'id', sub_categories.id,
+                          'title', sub_categories.title,
+                          'description', sub_categories.description,
+                          'slug', sub_categories.slug,
+                          'categoryId', sub_categories."categoryId",
+                          'image', CONCAT('${domain}/', sub_categories.image)
+                                  ))
                   FROM sub_categories
                   WHERE sub_categories."categoryId" = categories.id
               ) as "subCategories",
@@ -36,8 +36,9 @@ class CategoriesRepository {
                   SELECT COUNT(*)
                   FROM products
                   WHERE products."categoryId" = categories.id
-              ) AS "totalProductsCount", slug
-              FROM categories`,
+              ) AS "totalProductsCount",
+              slug
+       FROM categories`,
     );
 
     return databaseResponse.rows.map(
@@ -49,23 +50,24 @@ class CategoriesRepository {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const categoryResponse = await this.databaseService.runQuery(
-      `SELECT id, 
-        title,
-        slug,
-        image AS "image",
-        (SELECT json_agg(json_build_object(
-          'id', "id",
-          'title', "title",
-          'slug', "slug",
-          'description', "description",
-          'categoryId', "categoryId",
-          'image', CONCAT('${domain}/', "image"),
-      ))
-              FROM sub_categories
-              WHERE sub_categories."categoryId" = categories.id
-        ) as "subCategories"
-        FROM categories
-        WHERE categories.slug=$1`,
+      `SELECT id,
+              title,
+              slug,
+              image AS "image",
+              (
+                  SELECT json_agg(json_build_object(
+                          'id', sub_categories.id,
+                          'title', sub_categories.title,
+                          'slug', sub_categories.slug,
+                          'description', sub_categories.description,
+                          'categoryId', sub_categories."categoryId",
+                          'image', CONCAT('${domain}/', sub_categories.image)
+                                  ))
+                  FROM sub_categories
+                  WHERE sub_categories."categoryId" = categories.id
+              ) as "subCategories"
+       FROM categories
+       WHERE categories.slug = $1`,
       [slug],
     );
     const categoryEntity = categoryResponse.rows[0];
@@ -81,23 +83,24 @@ class CategoriesRepository {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const categoryResponse = await this.databaseService.runQuery(
-      `SELECT id, 
-        title,
-        slug,
-        image AS "image",
-        (SELECT json_agg(json_build_object(
-          'id', "id",
-          'title', "title",
-          'description', "description",
-          'slug', "slug",
-          'categoryId', "categoryId",
-          'image', CONCAT('${domain}/', "image"),
-      ))
-              FROM sub_categories
-              WHERE sub_categories."categoryId" = categories.id
-        ) as "subCategories"
-        FROM categories
-        WHERE categories.id=$1`,
+      `SELECT id,
+              title,
+              slug,
+              image AS "image",
+              (
+                  SELECT json_agg(json_build_object(
+                          'id', sub_categories.id,
+                          'title', sub_categories.title,
+                          'description', sub_categories.description,
+                          'slug', sub_categories.slug,
+                          'categoryId', sub_categories."categoryId",
+                          'image', CONCAT('${domain}/', sub_categories.image)
+                                  ))
+                  FROM sub_categories
+                  WHERE sub_categories."categoryId" = categories.id
+              ) as "subCategories"
+       FROM categories
+       WHERE categories.id = $1`,
       [id],
     );
     const categoryEntity = categoryResponse.rows[0];
