@@ -17,7 +17,7 @@ class CategoriesRepository {
     const databaseResponse = await this.databaseService.runQuery(
       `SELECT id,
               title,
-              image AS "image", // Используем image как есть
+              image AS "image",
               (
                   SELECT json_agg(json_build_object(
                     'id', "id",
@@ -25,7 +25,7 @@ class CategoriesRepository {
                     'description', "description",
                     'slug', "slug",
                     'categoryId', "categoryId",
-                    'image', sub_categories.image // Используем image как есть
+                    'image', sub_categories.image
                 ))
                   FROM sub_categories
                   WHERE sub_categories."categoryId" = categories.id
@@ -48,14 +48,14 @@ class CategoriesRepository {
       `SELECT id, 
         title,
         slug,
-        image as "image", // Используем image как есть
+        image as "image",
         (SELECT json_agg(json_build_object(
           'id', "id",
           'title', "title",
           'slug', "slug",
           'description', "description",
           'categoryId', "categoryId",
-          'image', sub_categories.image // Используем image как есть
+          'image', sub_categories.image
       ))
               FROM sub_categories
               WHERE sub_categories."categoryId" = categories.id
@@ -78,14 +78,14 @@ class CategoriesRepository {
       `SELECT id, 
         title,
         slug,
-        image as "image", // Используем image как есть
+        image as "image",
         (SELECT json_agg(json_build_object(
           'id', "id",
           'title', "title",
           'description', "description",
           'slug', "slug",
           'categoryId', "categoryId",
-          'image', sub_categories.image // Используем image как есть
+          'image', sub_categories.image
       ))
               FROM sub_categories
               WHERE sub_categories."categoryId" = categories.id
