@@ -25,7 +25,7 @@ class CategoriesRepository {
                            'description', "description",
                           'slug', "slug",
                           'categoryId', "categoryId",
-                          'image', CONCAT('${domain}/', sub_categories.image)
+                          'image', sub_categories.image)
                       ))
                         FROM sub_categories
                         WHERE sub_categories."categoryId" = categories.id
@@ -58,7 +58,7 @@ class CategoriesRepository {
             'slug', "slug",
             'description', "description",
             'categoryId', "categoryId",
-            'image', CONCAT('${domain}/', sub_categories.image)
+            'image', sub_categories.image)
         ))
                 FROM sub_categories
                 WHERE  sub_categories."categoryId" = categories.id) as "subCategories"
@@ -90,7 +90,7 @@ class CategoriesRepository {
             'description', "description",
             'slug', "slug",
             'categoryId', "categoryId",
-            'image', CONCAT('${domain}/', sub_categories.image)
+            'image', sub_categories.image)
         ))
                 FROM sub_categories
                 WHERE  sub_categories."categoryId" = categories.id) as "subCategories"
