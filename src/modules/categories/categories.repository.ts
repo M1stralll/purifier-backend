@@ -14,6 +14,8 @@ class CategoriesRepository {
   ) {}
 
   async getAll() {
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+
     const databaseResponse = await this.databaseService.runQuery(
       `SELECT id,
               title,
@@ -25,7 +27,7 @@ class CategoriesRepository {
                     'description', "description",
                     'slug', "slug",
                     'categoryId', "categoryId",
-                    'image', sub_categories.image
+                    'image', CONCAT('${domain}/', image) as "image",
                 ))
                   FROM sub_categories
                   WHERE sub_categories."categoryId" = categories.id
@@ -44,6 +46,8 @@ class CategoriesRepository {
   }
 
   async getBySlug(slug: string) {
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+
     const categoryResponse = await this.databaseService.runQuery(
       `SELECT id, 
         title,
@@ -55,7 +59,7 @@ class CategoriesRepository {
           'slug', "slug",
           'description', "description",
           'categoryId', "categoryId",
-          'image', sub_categories.image
+          'image', CONCAT('${domain}/', image) as "image",
       ))
               FROM sub_categories
               WHERE sub_categories."categoryId" = categories.id
@@ -74,6 +78,8 @@ class CategoriesRepository {
   }
 
   async getById(id: number) {
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+
     const categoryResponse = await this.databaseService.runQuery(
       `SELECT id, 
         title,
@@ -85,7 +91,7 @@ class CategoriesRepository {
           'description', "description",
           'slug', "slug",
           'categoryId', "categoryId",
-          'image', sub_categories.image
+          'image', CONCAT('${domain}/', image) as "image",
       ))
               FROM sub_categories
               WHERE sub_categories."categoryId" = categories.id
