@@ -62,7 +62,7 @@ class CategoriesRepository {
             'image', sub_categories.image)
         ))
                 FROM sub_categories
-                WHERE  sub_categories."categoryId" = categories.id) as "subCategories"
+                WHERE  sub_categories."categoryId" = categories.id as "subCategories"
           FROM categories
           WHERE categories.slug=$1
           `,
