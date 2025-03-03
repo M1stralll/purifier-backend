@@ -1,7 +1,7 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 
 export class SearchProductsQuery {
-    @IsString()
-    @IsOptional()
-    search?: string;
+  @IsString()
+  @IsOptional()
+  search?: string;
 }

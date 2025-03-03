@@ -3,16 +3,18 @@ import { ConfigService } from '@nestjs/config';
 import DatabaseService from '../../database/database.service';
 import { SubCategoryDto } from './subCategory.dto';
 import { SubCategoryModel } from './subCategory.model';
+import { FilesService } from '../files/files.service';
 
 @Injectable()
 export class SubCategoriesRepository {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly configService: ConfigService,
+    private readonly filesService: FilesService,
   ) {}
 
   async getAll() {
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const databaseResponse = await this.databaseService.runQuery(`
             SELECT id, title, 
@@ -25,7 +27,7 @@ export class SubCategoriesRepository {
   }
 
   async getBySlug(slug: string) {
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const categoryResponse = await this.databaseService.runQuery(
       `
@@ -51,7 +53,7 @@ export class SubCategoriesRepository {
   }
 
   async getById(id: number) {
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const categoryResponse = await this.databaseService.runQuery(
       `
@@ -123,6 +125,9 @@ export class SubCategoriesRepository {
     try {
       await client.query('BEGIN;');
 
+      const oldSubcategory = await this.getById(id);
+      const oldImageKey = oldSubcategory.image.split('/').pop();
+
       const categoryResponse = await client.query(
         `
           UPDATE sub_categories
@@ -145,6 +150,10 @@ export class SubCategoriesRepository {
         throw new NotFoundException();
       }
 
+      if (oldSubcategory.image !== categoryData.image) {
+        await this.filesService.deleteFile(oldImageKey);
+      }
+
       await client.query(`COMMIT;`);
       return this.getById(id);
     } catch (error) {
@@ -156,6 +165,9 @@ export class SubCategoriesRepository {
   }
   async delete(id: number) {
     const client = await this.databaseService.getPoolClient();
+
+    const oldSubcategory = await this.getById(id);
+    const imageKey = oldSubcategory.image.split('/').pop();
 
     try {
       await client.query(
@@ -171,6 +183,8 @@ export class SubCategoriesRepository {
       if (databaseResponse.rowCount === 0) {
         throw new NotFoundException();
       }
+
+      await this.filesService.deleteFile(imageKey);
     } catch (error) {
       throw error;
     } finally {

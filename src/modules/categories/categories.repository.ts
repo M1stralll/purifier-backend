@@ -3,16 +3,18 @@ import { ConfigService } from '@nestjs/config';
 import DatabaseService from '../../database/database.service';
 import CategoryDto from './category.dto';
 import { CategoryWithDetails } from './categoryWithDetails.model';
+import { FilesService } from '../files/files.service';
 
 @Injectable()
 class CategoriesRepository {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly configService: ConfigService,
+    private readonly filesService: FilesService,
   ) {}
 
   async getAll() {
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const databaseResponse = await this.databaseService.runQuery(
       `SELECT id,
@@ -34,8 +36,7 @@ class CategoriesRepository {
                         SELECT COUNT(*)
                         FROM products
                         WHERE products."categoryId" = categories.id
-                    ) AS "totalProductsCount",    slug
-                                FROM categories
+                    ) AS "totalProductsCount", slug FROM categories
         `,
     );
 
@@ -45,7 +46,7 @@ class CategoriesRepository {
   }
 
   async getBySlug(slug: string) {
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const categoryResponse = await this.databaseService.runQuery(
       `SELECT id, 
@@ -77,7 +78,7 @@ class CategoriesRepository {
   }
 
   async getById(id: number) {
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const categoryResponse = await this.databaseService.runQuery(
       `SELECT id, 
@@ -145,6 +146,9 @@ class CategoriesRepository {
     try {
       await client.query('BEGIN;');
 
+      const oldCategory = await this.getById(id);
+      const oldImageKey = oldCategory.image.split('/').pop();
+
       const categoryResponse = await client.query(
         `
             UPDATE categories
@@ -157,6 +161,10 @@ class CategoriesRepository {
       const categoryEntity = categoryResponse.rows[0];
       if (!categoryEntity) {
         throw new NotFoundException();
+      }
+
+      if (oldCategory.image !== categoryData.image) {
+        await this.filesService.deleteFile(oldImageKey);
       }
 
       await client.query(`COMMIT;`);
@@ -173,6 +181,9 @@ class CategoriesRepository {
     const client = await this.databaseService.getPoolClient();
 
     try {
+      const category = await this.getById(id);
+      const imageKey = category.image.split('/').pop();
+
       await client.query(
         `UPDATE products set "categoryId" = NULL where "categoryId" = $1 RETURNING *`,
         [id],
@@ -190,6 +201,8 @@ class CategoriesRepository {
       if (databaseResponse.rowCount === 0) {
         throw new NotFoundException();
       }
+
+      await this.filesService.deleteFile(imageKey);
     } catch (error) {
       throw error;
     } finally {

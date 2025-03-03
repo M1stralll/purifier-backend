@@ -4,12 +4,14 @@ import { PoolClient } from 'pg';
 import DatabaseService from '../../database/database.service';
 import { ProductDto } from './dto/product.dto';
 import ProductWithDetails from './productWithDetails.model';
+import { FilesService } from '../files/files.service';
 
 @Injectable()
 class ProductsRepository {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly configService: ConfigService,
+    private readonly filesService: FilesService,
   ) {}
 
   async get(
@@ -24,7 +26,7 @@ class ProductsRepository {
     const limit = 12;
     const page = (next - 1) * limit;
 
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const whereSql = [];
 
@@ -128,7 +130,7 @@ class ProductsRepository {
 
   async getWithDetailsSlug(productSlug: string) {
     const client = await this.databaseService.getPoolClient();
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     try {
       const productResponse = await client.query(
@@ -186,7 +188,7 @@ class ProductsRepository {
 
   async getWithDetails(productId: number) {
     const client = await this.databaseService.getPoolClient();
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     try {
       const productResponse = await client.query(
@@ -331,7 +333,7 @@ class ProductsRepository {
     client: PoolClient,
     productId: number,
   ): Promise<number[]> {
-    const domain = this.configService.get('DOMAIN');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const imagesUrlResponse = await client.query(
       `SELECT ARRAY
@@ -361,6 +363,19 @@ class ProductsRepository {
 
     try {
       await client.query('BEGIN;');
+
+      const currentImagesResponse = await client.query(
+        `SELECT url FROM product_images WHERE "productId" = $1`,
+        [id],
+      );
+      const currentImages = currentImagesResponse.rows.map((row) => row.url);
+
+      if (productData.images && productData.images.length > 0) {
+        for (const imageUrl of currentImages) {
+          const fileKey = imageUrl.split('/').pop();
+          await this.filesService.deleteFile(fileKey);
+        }
+      }
 
       // TODO: Do validation if brandId, categoryId, subCategoryId  does no exist
 
@@ -417,7 +432,19 @@ class ProductsRepository {
     const client = await this.databaseService.getPoolClient();
 
     try {
+      const currentImagesResponse = await client.query(
+        `SELECT url FROM product_images WHERE "productId" = $1`,
+        [id],
+      );
+      const currentImages = currentImagesResponse.rows.map((row) => row.url);
+
+      for (const imageUrl of currentImages) {
+        const fileKey = imageUrl.split('/').pop();
+        await this.filesService.deleteFile(fileKey);
+      }
+
       await this.removeImagesFromProduct(client, id);
+
       const databaseResponse = await client.query(
         `DELETE FROM products WHERE id = $1`,
         [id],

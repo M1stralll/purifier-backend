@@ -4,8 +4,9 @@ import { FilesController } from './files.controller';
 import { ConfigModule } from '@nestjs/config';
 
 @Module({
-    imports: [ConfigModule],
-    controllers: [FilesController],
-    providers: [FilesService]
+  imports: [ConfigModule],
+  controllers: [FilesController],
+  providers: [FilesService],
+  exports: [FilesService],
 })
-export class FilesModule { }
+export class FilesModule {}
