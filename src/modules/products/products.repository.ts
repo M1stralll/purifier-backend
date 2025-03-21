@@ -401,34 +401,37 @@ class ProductsRepository {
           : [],
       );
 
-      console.log('Текущие изображения:', [...oldImages]);
-      console.log('Новые изображения:', [...newImages]);
+      console.log('📸 Текущие изображения:', [...oldImages]);
+      console.log('📸 Новые изображения:', [...newImages]);
 
-      // 1️⃣ Определяем, какие картинки нужно удалить (есть в старых, но нет в новых)
-      const imagesToDelete = [...oldImages].filter(
-        (img) => !newImages.has(img),
-      );
-
-      // 2️⃣ Определяем, какие картинки нужно добавить (есть в новых, но нет в старых)
-      const imagesToAdd = [...newImages].filter((img) => !oldImages.has(img));
-
-      if (imagesToDelete.length === 0 && imagesToAdd.length === 0) {
-        console.log('Изображения не изменились, ничего не делаем.');
+      // 1️⃣ Если список не изменился - ничего не делаем
+      if (JSON.stringify([...oldImages]) === JSON.stringify([...newImages])) {
+        console.log('✅ Изображения такие же, ничего не делаем.');
       } else {
+        // 2️⃣ Определяем, какие картинки нужно удалить (есть в старых, но нет в новых)
+        const imagesToDelete = [...oldImages].filter(
+          (img) => !newImages.has(img),
+        );
+
+        // 3️⃣ Определяем, какие картинки нужно добавить (есть в новых, но нет в старых)
+        const imagesToAdd = [...newImages].filter((img) => !oldImages.has(img));
+
         // Удаляем лишние изображения
-        for (const imageUrl of imagesToDelete) {
-          const fileKey = imageUrl.split('/').pop();
-          console.log(`🗑 Удаляем файл: ${fileKey}`);
-          await this.filesService.deleteFile(fileKey);
-          await client.query(
-            `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
-            [id, imageUrl],
-          );
+        if (imagesToDelete.length > 0) {
+          console.log('🗑 Удаляем изображения:', imagesToDelete);
+          for (const imageUrl of imagesToDelete) {
+            const fileKey = imageUrl.split('/').pop();
+            await this.filesService.deleteFile(fileKey);
+            await client.query(
+              `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
+              [id, imageUrl],
+            );
+          }
         }
 
         // Добавляем новые изображения
         if (imagesToAdd.length > 0) {
-          console.log('Добавляем новые изображения:', imagesToAdd);
+          console.log('➕ Добавляем новые изображения:', imagesToAdd);
           await this.addImagesToProduct(client, id, imagesToAdd);
         }
       }
