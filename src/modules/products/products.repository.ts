@@ -373,11 +373,16 @@ class ProductsRepository {
       );
       const currentImages = currentImagesResponse.rows.map((row) => row.url);
 
-      if (productData.images && productData.images.length > 0) {
+      if (
+        productData.images &&
+        productData.images.length > 0 &&
+        JSON.stringify(productData.images) !== JSON.stringify(currentImages)
+      ) {
         for (const imageUrl of currentImages) {
           const fileKey = imageUrl.split('/').pop();
           await this.filesService.deleteFile(fileKey);
         }
+        await this.updateImages(client, id, productData.images);
       }
 
       // TODO: Do validation if brandId, categoryId, subCategoryId  does no exist
