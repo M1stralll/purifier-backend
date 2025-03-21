@@ -356,14 +356,8 @@ class ProductsRepository {
     productId: number,
     newImages: string[],
   ) {
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const cleanedImages = newImages.map((image) =>
-      image.startsWith('http') ? image : `${domain}/${image}`,
-    );
-
     await this.removeImagesFromProduct(client, productId);
-    await this.addImagesToProduct(client, productId, cleanedImages);
+    await this.addImagesToProduct(client, productId, newImages);
     return await this.getImageUrlsRelatedToProduct(client, productId);
   }
 
