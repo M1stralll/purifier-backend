@@ -339,27 +339,28 @@ class ProductsRepository {
     client: PoolClient,
     productId: number,
   ): Promise<string[]> {
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+    const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
 
     console.log(`Fetching image URLs for product ${productId}`);
 
     const imagesUrlResponse = await client.query(
       `SELECT CASE 
         WHEN url LIKE 'http%' THEN url 
-        ELSE CONCAT($2, '/', url) 
+        ELSE CONCAT(CAST($2 AS TEXT), '/', url) 
       END AS url
      FROM product_images
      WHERE "productId" = $1
      ORDER BY position`,
-      [productId, domain],
+      [productId, domain], // порядок параметров: $1 = productId, $2 = domain
     );
 
-    const images = imagesUrlResponse.rows.map((row) => row.url);
+    const images = imagesUrlResponse.rows.map(row => row.url);
 
     console.log(`Fetched images for product ${productId}:`, images);
 
     return images;
   }
+
 
   private async updateImages(
     client: PoolClient,
