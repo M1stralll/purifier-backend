@@ -319,8 +319,14 @@ class ProductsRepository {
       return;
     }
 
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+
     let position = 1;
-    for (const image of images) {
+    for (let image of images) {
+      if (image.startsWith(domain)) {
+        image = image.replace(`${domain}/`, '');
+      }
+
       await client.query(
         `INSERT INTO product_images(url, position, "productId") VALUES($1, $2, $3) RETURNING * `,
         [image, position, productId],
@@ -332,25 +338,23 @@ class ProductsRepository {
   private async getImageUrlsRelatedToProduct(
     client: PoolClient,
     productId: number,
-  ): Promise<number[]> {
+  ): Promise<string[]> {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     console.log(`Fetching image URLs for product ${productId}`);
 
     const imagesUrlResponse = await client.query(
-      `SELECT ARRAY
-      (SELECT CASE 
+      `SELECT CASE 
         WHEN url LIKE 'http%' THEN url 
-        ELSE CONCAT('${domain}/', url) 
-      END AS "url"
-      FROM product_images
-      WHERE "productId" = $1
-      ORDER BY position) AS images
-    `,
-      [productId],
+        ELSE CONCAT($2, '/', url) 
+      END AS url
+     FROM product_images
+     WHERE "productId" = $1
+     ORDER BY position`,
+      [productId, domain],
     );
 
-    const images = imagesUrlResponse.rows[0]?.images || [];
+    const images = imagesUrlResponse.rows.map((row) => row.url);
 
     console.log(`Fetched images for product ${productId}:`, images);
 
