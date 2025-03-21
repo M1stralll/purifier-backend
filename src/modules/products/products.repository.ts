@@ -315,11 +315,18 @@ class ProductsRepository {
     productId: number,
     images: string[] | null,
   ) {
-    if (!images || images.length < 1) {
+    if (!images || images.length === 0) {
       return;
     }
 
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+
+    const { rows: existingImages } = await client.query(
+      `SELECT url FROM product_images WHERE "productId" = $1`,
+      [productId],
+    );
+
+    const existingUrls = new Set(existingImages.map((img) => img.url));
 
     let position = 1;
     for (let image of images) {
@@ -327,10 +334,13 @@ class ProductsRepository {
         image = image.replace(`${domain}/`, '');
       }
 
-      await client.query(
-        `INSERT INTO product_images(url, position, "productId") VALUES($1, $2, $3) RETURNING * `,
-        [image, position, productId],
-      );
+      // Добавляем картинку, только если её нет в БД
+      if (!existingUrls.has(image)) {
+        await client.query(
+          `INSERT INTO product_images(url, position, "productId") VALUES($1, $2, $3) RETURNING * `,
+          [image, position, productId],
+        );
+      }
       position++;
     }
   }
@@ -341,8 +351,6 @@ class ProductsRepository {
   ): Promise<string[]> {
     const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
 
-    console.log(`Fetching image URLs for product ${productId}`);
-
     const imagesUrlResponse = await client.query(
       `SELECT CASE 
         WHEN url LIKE 'http%' THEN url 
@@ -351,38 +359,19 @@ class ProductsRepository {
      FROM product_images
      WHERE "productId" = $1
      ORDER BY position`,
-      [productId, domain], // порядок параметров: $1 = productId, $2 = domain
+      [productId, domain],
     );
-
-    const images = imagesUrlResponse.rows.map(row => row.url);
-
-    console.log(`Fetched images for product ${productId}:`, images);
-
-    return images;
+    return imagesUrlResponse.rows.map((row) => row.url);
   }
-
 
   private async updateImages(
     client: PoolClient,
     productId: number,
     newImages: string[],
   ) {
-    console.log(`Updating images for product ${productId}`);
-    console.log(`New images:`, newImages);
-
     await this.removeImagesFromProduct(client, productId);
-    console.log(`Removed existing images for product ${productId}`);
-
     await this.addImagesToProduct(client, productId, newImages);
-    console.log(`Added new images for product ${productId}`);
-
-    const updatedImages = await this.getImageUrlsRelatedToProduct(
-      client,
-      productId,
-    );
-    console.log(`Updated image URLs:`, updatedImages);
-
-    return updatedImages;
+    return await this.getImageUrlsRelatedToProduct(client, productId);
   }
 
   async update(id: number, productData: ProductDto) {
@@ -391,31 +380,22 @@ class ProductsRepository {
     try {
       await client.query('BEGIN;');
 
-      console.log('Updating product with ID:', id);
-      console.log('Incoming product data:', productData);
-
       const currentImagesResponse = await client.query(
         `SELECT url FROM product_images WHERE "productId" = $1`,
         [id],
       );
       const currentImages = currentImagesResponse.rows.map((row) => row.url);
 
-      console.log('Current images:', currentImages);
-      console.log('New images:', productData.images);
-
       if (
         productData.images &&
         productData.images.length > 0 &&
         JSON.stringify(productData.images) !== JSON.stringify(currentImages)
       ) {
-        console.log('Images are different. Updating...');
         for (const imageUrl of currentImages) {
           const fileKey = imageUrl.split('/').pop();
           await this.filesService.deleteFile(fileKey);
         }
         await this.updateImages(client, id, productData.images);
-      } else {
-        console.log('Images are the same. No update needed.');
       }
 
       const productResponse = await client.query(
@@ -456,12 +436,9 @@ class ProductsRepository {
         throw new NotFoundException();
       }
 
-      console.log('Product updated:', productEntity);
-
       await client.query(`COMMIT;`);
       return this.getWithDetails(productEntity.id);
     } catch (error) {
-      console.error('Error updating product:', error);
       await client.query('ROLLBACK;');
       throw error;
     } finally {
