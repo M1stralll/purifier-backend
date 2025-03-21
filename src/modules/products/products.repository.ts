@@ -386,19 +386,19 @@ class ProductsRepository {
       );
       const currentImages = currentImagesResponse.rows.map((row) => row.url);
 
-      if (productData.images !== null) {
-        if (
-          productData.images.length > 0 &&
-          JSON.stringify(productData.images) !== JSON.stringify(currentImages)
-        ) {
-          for (const imageUrl of currentImages) {
-            const fileKey = imageUrl.split('/').pop();
-            await this.filesService.deleteFile(fileKey);
-          }
-          await this.updateImages(client, id, productData.images);
-        } else if (productData.images.length === 0) {
-          await this.removeImagesFromProduct(client, id);
+      if (
+        productData.images != null &&
+        productData.images &&
+        productData.images.length > 0 &&
+        JSON.stringify(productData.images) !== JSON.stringify(currentImages)
+      ) {
+        for (const imageUrl of currentImages) {
+          const fileKey = imageUrl.split('/').pop();
+          await this.filesService.deleteFile(fileKey);
         }
+        await this.updateImages(client, id, productData.images);
+      } else {
+        productData.images = currentImages;
       }
 
       const productResponse = await client.query(
