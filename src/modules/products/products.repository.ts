@@ -392,6 +392,7 @@ class ProductsRepository {
       const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
 
       if (productData.images === null) {
+        console.log('✅ Изображения не изменились, оставляем старые.');
         productData.images = currentImages; // Если изображения не переданы, оставляем старые
       } else if (productData.images.length > 0) {
         const newImagesSet = new Set(
@@ -401,24 +402,43 @@ class ProductsRepository {
           currentImages.map((img) => img.replace(`${domain}/`, '')),
         );
 
-        // Определяем изображения для удаления (которые есть в старых, но отсутствуют в новых)
+        // 1️⃣ Определяем изображения для удаления (которые были, но теперь их нет)
         const imagesToDelete = [...oldImagesSet].filter(
           (img) => !newImagesSet.has(img),
         );
-        for (const imageUrl of imagesToDelete) {
-          const fileKey = imageUrl.split('/').pop();
-          await this.filesService.deleteFile(fileKey);
-        }
 
-        // Определяем изображения для добавления (которые есть в новых, но отсутствуют в старых)
+        // 2️⃣ Определяем изображения для добавления (которые есть в новых, но нет в старых)
         const imagesToAdd = [...newImagesSet].filter(
           (img) => !oldImagesSet.has(img),
         );
-        if (imagesToAdd.length > 0) {
-          await this.addImagesToProduct(client, id, imagesToAdd);
+
+        if (imagesToDelete.length === 0 && imagesToAdd.length === 0) {
+          console.log('✅ Изображения такие же, ничего не делаем.');
+        } else {
+          // 3️⃣ Сначала добавляем новые изображения
+          if (imagesToAdd.length > 0) {
+            console.log('➕ Добавляем новые изображения:', imagesToAdd);
+            await this.addImagesToProduct(client, id, imagesToAdd);
+          }
+
+          // 4️⃣ Потом удаляем только те, которых нет в новом списке
+          if (imagesToDelete.length > 0) {
+            console.log('🗑 Удаляем изображения:', imagesToDelete);
+            for (const imageUrl of imagesToDelete) {
+              const fileKey = imageUrl.split('/').pop();
+              await this.filesService.deleteFile(fileKey);
+              await client.query(
+                `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
+                [id, imageUrl],
+              );
+            }
+          }
         }
       } else {
-        // Если массив пустой, значит изображения были удалены
+        // Если массив пустой, удаляем все изображения
+        console.log(
+          '🗑 Удаляем все изображения, так как передан пустой массив.',
+        );
         await this.removeImagesFromProduct(client, id);
       }
 
