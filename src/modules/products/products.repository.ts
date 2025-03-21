@@ -337,7 +337,10 @@ class ProductsRepository {
 
     const imagesUrlResponse = await client.query(
       `SELECT ARRAY
-            (SELECT CONCAT('${domain}/', url) AS "url"
+            (SELECT CASE 
+          WHEN url LIKE 'http%' THEN url 
+          ELSE CONCAT('${domain}/', url) 
+       END AS "url"
                 FROM product_images
                 WHERE "productId" = $1
                 ORDER BY  position) AS images
