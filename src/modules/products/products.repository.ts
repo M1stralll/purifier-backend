@@ -392,38 +392,45 @@ class ProductsRepository {
       const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
 
       // Приводим URL к единому виду (убираем домен)
-      const oldImages = currentImages.map((img) =>
-        img.replace(`${domain}/`, ''),
+      const oldImages = new Set(
+        currentImages.map((img) => img.replace(`${domain}/`, '')),
       );
-      const newImages = productData.images
-        ? productData.images.map((img) => img.replace(`${domain}/`, ''))
-        : null;
+      const newImages = new Set(
+        productData.images
+          ? productData.images.map((img) => img.replace(`${domain}/`, ''))
+          : [],
+      );
 
-      console.log('📸 Текущие изображения:', oldImages);
-      console.log('📸 Новые изображения:', newImages);
+      console.log('Текущие изображения:', [...oldImages]);
+      console.log('Новые изображения:', [...newImages]);
 
-      // Если images === null, ничего не меняем
-      if (newImages === null) {
-        console.log('✅ Изображения не изменились, оставляем как есть.');
-        productData.images = currentImages;
-      } else if (JSON.stringify(oldImages) !== JSON.stringify(newImages)) {
-        console.log('🔄 Обновляем изображения!');
+      // 1️⃣ Определяем, какие картинки нужно удалить (есть в старых, но нет в новых)
+      const imagesToDelete = [...oldImages].filter(
+        (img) => !newImages.has(img),
+      );
 
-        // 1️⃣ Удаляем ВСЕ старые изображения
-        for (const imageUrl of oldImages) {
+      // 2️⃣ Определяем, какие картинки нужно добавить (есть в новых, но нет в старых)
+      const imagesToAdd = [...newImages].filter((img) => !oldImages.has(img));
+
+      if (imagesToDelete.length === 0 && imagesToAdd.length === 0) {
+        console.log('Изображения не изменились, ничего не делаем.');
+      } else {
+        // Удаляем лишние изображения
+        for (const imageUrl of imagesToDelete) {
           const fileKey = imageUrl.split('/').pop();
           console.log(`🗑 Удаляем файл: ${fileKey}`);
           await this.filesService.deleteFile(fileKey);
+          await client.query(
+            `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
+            [id, imageUrl],
+          );
         }
-        await this.removeImagesFromProduct(client, id); // Очищаем таблицу product_images
 
-        // 2️⃣ Добавляем новые изображения
-        if (newImages.length > 0) {
-          console.log('➕ Добавляем новые изображения:', newImages);
-          await this.addImagesToProduct(client, id, newImages);
+        // Добавляем новые изображения
+        if (imagesToAdd.length > 0) {
+          console.log('Добавляем новые изображения:', imagesToAdd);
+          await this.addImagesToProduct(client, id, imagesToAdd);
         }
-      } else {
-        console.log('✅ Изображения такие же, ничего не меняем.');
       }
 
       const productResponse = await client.query(
