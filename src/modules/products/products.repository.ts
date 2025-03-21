@@ -389,22 +389,41 @@ class ProductsRepository {
         [id],
       );
       const currentImages = currentImagesResponse.rows.map((row) => row.url);
+      const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
 
-      if (productData.images === null) {
-        productData.images = currentImages; // Если изображения не переданы, оставляем старые
-      } else if (productData.images.length > 0) {
-        // Удаляем все старые изображения
-        for (const imageUrl of currentImages) {
+      // Приводим URL к единому виду (убираем домен)
+      const oldImages = currentImages.map((img) =>
+        img.replace(`${domain}/`, ''),
+      );
+      const newImages = productData.images
+        ? productData.images.map((img) => img.replace(`${domain}/`, ''))
+        : null;
+
+      console.log('📸 Текущие изображения:', oldImages);
+      console.log('📸 Новые изображения:', newImages);
+
+      // Если images === null, ничего не меняем
+      if (newImages === null) {
+        console.log('✅ Изображения не изменились, оставляем как есть.');
+        productData.images = currentImages;
+      } else if (JSON.stringify(oldImages) !== JSON.stringify(newImages)) {
+        console.log('🔄 Обновляем изображения!');
+
+        // 1️⃣ Удаляем ВСЕ старые изображения
+        for (const imageUrl of oldImages) {
           const fileKey = imageUrl.split('/').pop();
+          console.log(`🗑 Удаляем файл: ${fileKey}`);
           await this.filesService.deleteFile(fileKey);
         }
         await this.removeImagesFromProduct(client, id); // Очищаем таблицу product_images
 
-        // Добавляем новые изображения
-        await this.addImagesToProduct(client, id, productData.images);
+        // 2️⃣ Добавляем новые изображения
+        if (newImages.length > 0) {
+          console.log('➕ Добавляем новые изображения:', newImages);
+          await this.addImagesToProduct(client, id, newImages);
+        }
       } else {
-        // Если массив пустой, удаляем все изображения
-        await this.removeImagesFromProduct(client, id);
+        console.log('✅ Изображения такие же, ничего не меняем.');
       }
 
       const productResponse = await client.query(
