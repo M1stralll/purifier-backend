@@ -364,19 +364,19 @@ class ProductsRepository {
     return imagesUrlResponse.rows.map((row) => row.url);
   }
 
-  private async updateImages(
-    client: PoolClient,
-    productId: number,
-    newImages: string[],
-  ) {
-    if (newImages.length === 0) {
-      return;
-    }
-
-    await this.removeImagesFromProduct(client, productId);
-    await this.addImagesToProduct(client, productId, newImages);
-    return await this.getImageUrlsRelatedToProduct(client, productId);
-  }
+  // private async updateImages(
+  //   client: PoolClient,
+  //   productId: number,
+  //   newImages: string[],
+  // ) {
+  //   if (newImages.length === 0) {
+  //     return;
+  //   }
+  //
+  //   await this.removeImagesFromProduct(client, productId);
+  //   await this.addImagesToProduct(client, productId, newImages);
+  //   return await this.getImageUrlsRelatedToProduct(client, productId);
+  // }
 
   async update(id: number, productData: ProductDto) {
     const client = await this.databaseService.getPoolClient();
