@@ -369,6 +369,10 @@ class ProductsRepository {
     productId: number,
     newImages: string[],
   ) {
+    if (newImages.length === 0) {
+      return;
+    }
+
     await this.removeImagesFromProduct(client, productId);
     await this.addImagesToProduct(client, productId, newImages);
     return await this.getImageUrlsRelatedToProduct(client, productId);
