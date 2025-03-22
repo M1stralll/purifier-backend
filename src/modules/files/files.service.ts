@@ -44,6 +44,7 @@ export class FilesService {
       return {
         url: `https://s3.storage.selcloud.ru/${this.bucketName}/${fileKey}`,
         key: fileKey,
+        imageUrl: `https://866559b6-735f-46cc-be50-e1c7cf969379.selstorage.ru/${fileKey}`,
       };
     } catch (error) {
       console.log(error);
