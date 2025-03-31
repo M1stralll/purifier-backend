@@ -398,9 +398,10 @@ class ProductsRepository {
         productData.images = currentImages;
       } else {
         // Получаем только имена изображений (без URL)
-        const newImagesNames = productData.images.map((img) => {
-          return img.startsWith(domain) ? img.replace(domain + '/', '') : img;
-        });
+        const newImagesNames = productData.images.map((img) =>
+          img.replace(`${domain}/`, ''),
+        );
+
         console.log('Новые изображения (имена):', newImagesNames);
 
         // Удаляем старые изображения из базы данных
