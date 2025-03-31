@@ -395,24 +395,17 @@ class ProductsRepository {
         console.log('Изображения не изменились, оставляем старые.');
         productData.images = currentImages; // Если изображения не переданы, оставляем старые
       } else {
-        const oldImagesSet = new Set(
-          currentImages.map((img) => img.replace(`${domain}/`, '')),
-        );
-        const newImagesSet = new Set(
-          productData.images.map((img) => img.replace(`${domain}/`, '')),
-        );
+        console.log('Текущие изображения:', currentImages);
+        console.log('Новые изображения:', productData.images);
 
-        console.log('Текущие изображения:', [...oldImagesSet]);
-        console.log('Новые изображения:', [...newImagesSet]);
-
-        // 1️⃣ Определяем, какие картинки нужно добавить (которых нет в старом списке)
-        const imagesToAdd = [...newImagesSet].filter(
-          (img) => !oldImagesSet.has(img),
+        // Определяем, какие картинки нужно добавить (которые есть в новых, но нет в старых)
+        const imagesToAdd = productData.images.filter(
+          (newImage) => !currentImages.includes(newImage),
         );
 
-        // 2️⃣ Определяем, какие картинки нужно удалить (которые были, но пропали)
-        const imagesToDelete = [...oldImagesSet].filter(
-          (img) => !newImagesSet.has(img),
+        // Определяем, какие картинки нужно удалить (которые были в старых, но исчезли в новых)
+        const imagesToDelete = currentImages.filter(
+          (oldImage) => !productData.images.includes(oldImage),
         );
 
         if (imagesToAdd.length > 0) {
@@ -435,20 +428,20 @@ class ProductsRepository {
 
       const productResponse = await client.query(
         `UPDATE products SET 
-          title = $2,
-          description = $3,
-          characteristics = $4,
-          points = $5,
-          price = $6,
-          "brandId" = $7,
-          "categoryId" = $8,
-          "subCategoryId" = $9,
-          "short_description" = $10,
-          slug = $11,
-          delivery = $12,
-          payment = $13
-        WHERE id = $1 
-        RETURNING *`,
+        title = $2,
+        description = $3,
+        characteristics = $4,
+        points = $5,
+        price = $6,
+        "brandId" = $7,
+        "categoryId" = $8,
+        "subCategoryId" = $9,
+        "short_description" = $10,
+        slug = $11,
+        delivery = $12,
+        payment = $13
+      WHERE id = $1 
+      RETURNING *`,
         [
           id,
           productData.title,
