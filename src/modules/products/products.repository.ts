@@ -384,7 +384,7 @@ class ProductsRepository {
     try {
       await client.query('BEGIN;');
 
-      // Получаем текущие изображения из БД
+      // Получаем текущие изображения из базы данных
       const currentImagesResponse = await client.query(
         `SELECT url FROM product_images WHERE "productId" = $1`,
         [id],
@@ -396,33 +396,36 @@ class ProductsRepository {
         console.log('Изображения не изменились, оставляем старые.');
         productData.images = currentImages; // Если изображения не переданы, оставляем старые
       } else {
-        const oldImagesSet = new Set(
-          currentImages.map((img) => img.replace(`${domain}/`, '')),
-        );
-        const newImagesSet = new Set(
-          productData.images.map((img) => img.replace(`${domain}/`, '')),
-        );
+        console.log('Текущие изображения:', currentImages);
+        console.log('Новые изображения:', productData.images);
 
-        console.log('Текущие изображения:', [...oldImagesSet]);
-        console.log('Новые изображения:', [...newImagesSet]);
-
-        // Определяем, какие картинки нужно добавить
-        const imagesToAdd = [...newImagesSet].filter(
-          (img) => !oldImagesSet.has(img),
+        // Убираем домен из новых изображений для сравнения
+        const currentImagesNames = currentImages.map((img) =>
+          img.replace(`${domain}/`, ''),
         );
 
-        // Определяем, какие картинки нужно удалить
-        const imagesToDelete = [...oldImagesSet].filter(
-          (img) => !newImagesSet.has(img),
+        const newImagesNames = productData.images.map((img) =>
+          img.replace(`${domain}/`, ''),
         );
 
-        // Добавляем новые изображения
+        console.log('Текущие изображения (имена):', currentImagesNames);
+        console.log('Новые изображения (имена):', newImagesNames);
+
+        // Определяем, какие картинки нужно добавить (которые есть в новых, но нет в старых)
+        const imagesToAdd = newImagesNames.filter(
+          (newImage) => !currentImagesNames.includes(newImage),
+        );
+
+        // Определяем, какие картинки нужно удалить (которые были в старых, но исчезли в новых)
+        const imagesToDelete = currentImagesNames.filter(
+          (oldImage) => !newImagesNames.includes(oldImage),
+        );
+
         if (imagesToAdd.length > 0) {
           console.log('Добавляем новые изображения:', imagesToAdd);
           await this.addImagesToProduct(client, id, imagesToAdd);
         }
 
-        // Удаляем изображения
         if (imagesToDelete.length > 0) {
           console.log('Удаляем изображения:', imagesToDelete);
           for (const imageUrl of imagesToDelete) {
@@ -430,25 +433,12 @@ class ProductsRepository {
             await this.filesService.deleteFile(fileKey);
             await client.query(
               `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
-              [id, imageUrl],
+              [id, `${domain}/${imageUrl}`],
             );
           }
         }
-
-        // Обновляем порядок изображений в БД
-        await Promise.all(
-          productData.images.map((img, index) => {
-            return client.query(
-              `UPDATE product_images 
-             SET position = $1 
-             WHERE "productId" = $2 AND url = $3`,
-              [index, id, img.replace(`${domain}/`, '')],
-            );
-          }),
-        );
       }
 
-      // Обновляем сам продукт
       const productResponse = await client.query(
         `UPDATE products SET 
         title = $2,
