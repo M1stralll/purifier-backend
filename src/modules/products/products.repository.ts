@@ -431,24 +431,36 @@ class ProductsRepository {
             );
           }
         }
+
+        // 3️⃣ Обновляем порядок изображений в БД
+        await Promise.all(
+          productData.images.map((img, index) => {
+            return client.query(
+              `UPDATE product_images 
+             SET position = $1 
+             WHERE "productId" = $2 AND url = $3`,
+              [index, id, img.replace(`${domain}/`, '')],
+            );
+          }),
+        );
       }
 
       const productResponse = await client.query(
         `UPDATE products SET 
-          title = $2,
-          description = $3,
-          characteristics = $4,
-          points = $5,
-          price = $6,
-          "brandId" = $7,
-          "categoryId" = $8,
-          "subCategoryId" = $9,
-          "short_description" = $10,
-          slug = $11,
-          delivery = $12,
-          payment = $13
-        WHERE id = $1 
-        RETURNING *`,
+        title = $2,
+        description = $3,
+        characteristics = $4,
+        points = $5,
+        price = $6,
+        "brandId" = $7,
+        "categoryId" = $8,
+        "subCategoryId" = $9,
+        "short_description" = $10,
+        slug = $11,
+        delivery = $12,
+        payment = $13
+      WHERE id = $1 
+      RETURNING *`,
         [
           id,
           productData.title,
