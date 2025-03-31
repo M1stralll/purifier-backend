@@ -392,53 +392,34 @@ class ProductsRepository {
       const currentImages = currentImagesResponse.rows.map((row) => row.url);
       const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
 
+      // Если изображения не переданы, оставляем старые
       if (productData.images === null) {
         console.log('Изображения не изменились, оставляем старые.');
-        productData.images = currentImages; // Если изображения не переданы, оставляем старые
+        productData.images = currentImages;
       } else {
-        console.log('Текущие изображения:', currentImages);
-        console.log('Новые изображения:', productData.images);
-
-        // Убираем домен из новых изображений для сравнения
-        const currentImagesNames = currentImages.map((img) =>
-          img.replace(`${domain}/`, ''),
-        );
-
+        // Получаем только имена изображений (без URL)
         const newImagesNames = productData.images.map((img) =>
           img.replace(`${domain}/`, ''),
         );
 
-        console.log('Текущие изображения (имена):', currentImagesNames);
         console.log('Новые изображения (имена):', newImagesNames);
 
-        // Определяем, какие картинки нужно добавить (которые есть в новых, но нет в старых)
-        const imagesToAdd = newImagesNames.filter(
-          (newImage) => !currentImagesNames.includes(newImage),
+        // Удаляем старые изображения из базы данных
+        await client.query(
+          'DELETE FROM product_images WHERE "productId" = $1',
+          [id],
         );
 
-        // Определяем, какие картинки нужно удалить (которые были в старых, но исчезли в новых)
-        const imagesToDelete = currentImagesNames.filter(
-          (oldImage) => !newImagesNames.includes(oldImage),
-        );
-
-        if (imagesToAdd.length > 0) {
-          console.log('Добавляем новые изображения:', imagesToAdd);
-          await this.addImagesToProduct(client, id, imagesToAdd);
-        }
-
-        if (imagesToDelete.length > 0) {
-          console.log('Удаляем изображения:', imagesToDelete);
-          for (const imageUrl of imagesToDelete) {
-            const fileKey = imageUrl.split('/').pop();
-            await this.filesService.deleteFile(fileKey);
-            await client.query(
-              `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
-              [id, `${domain}/${imageUrl}`],
-            );
-          }
+        // Добавляем новые изображения в базе данных в том порядке, в котором они пришли
+        for (const image of newImagesNames) {
+          await client.query(
+            `INSERT INTO product_images ("productId", url) VALUES ($1, $2)`,
+            [id, `${domain}/${image}`],
+          );
         }
       }
 
+      // Обновляем остальные данные продукта
       const productResponse = await client.query(
         `UPDATE products SET 
         title = $2,
@@ -477,7 +458,7 @@ class ProductsRepository {
         throw new NotFoundException();
       }
 
-      await client.query(`COMMIT;`);
+      await client.query('COMMIT;');
       return this.getWithDetails(productEntity.id);
     } catch (error) {
       await client.query('ROLLBACK;');
