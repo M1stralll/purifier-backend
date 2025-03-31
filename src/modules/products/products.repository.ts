@@ -411,10 +411,10 @@ class ProductsRepository {
         );
 
         // Добавляем новые изображения в базе данных в том порядке, в котором они пришли
-        for (const image of newImagesNames) {
+        for (let position = 0; position < newImagesNames.length; position++) {
           await client.query(
-            `INSERT INTO product_images ("productId", url) VALUES ($1, $2)`,
-            [id, `${domain}/${image}`],
+            `INSERT INTO product_images ("productId", url, position) VALUES ($1, $2, $3)`,
+            [id, `${domain}/${newImagesNames[position]}`, position + 1], // Позиция - это индекс + 1
           );
         }
       }
