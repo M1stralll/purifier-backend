@@ -384,6 +384,7 @@ class ProductsRepository {
     try {
       await client.query('BEGIN;');
 
+      // Получаем текущие изображения из базы данных
       const currentImagesResponse = await client.query(
         `SELECT url FROM product_images WHERE "productId" = $1`,
         [id],
@@ -398,14 +399,26 @@ class ProductsRepository {
         console.log('Текущие изображения:', currentImages);
         console.log('Новые изображения:', productData.images);
 
+        // Убираем домен из новых изображений для сравнения
+        const currentImagesNames = currentImages.map((img) =>
+          img.replace(`${domain}/`, ''),
+        );
+
+        const newImagesNames = productData.images.map((img) =>
+          img.replace(`${domain}/`, ''),
+        );
+
+        console.log('Текущие изображения (имена):', currentImagesNames);
+        console.log('Новые изображения (имена):', newImagesNames);
+
         // Определяем, какие картинки нужно добавить (которые есть в новых, но нет в старых)
-        const imagesToAdd = productData.images.filter(
-          (newImage) => !currentImages.includes(newImage),
+        const imagesToAdd = newImagesNames.filter(
+          (newImage) => !currentImagesNames.includes(newImage),
         );
 
         // Определяем, какие картинки нужно удалить (которые были в старых, но исчезли в новых)
-        const imagesToDelete = currentImages.filter(
-          (oldImage) => !productData.images.includes(oldImage),
+        const imagesToDelete = currentImagesNames.filter(
+          (oldImage) => !newImagesNames.includes(oldImage),
         );
 
         if (imagesToAdd.length > 0) {
@@ -420,7 +433,7 @@ class ProductsRepository {
             await this.filesService.deleteFile(fileKey);
             await client.query(
               `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
-              [id, imageUrl],
+              [id, `${domain}/${imageUrl}`],
             );
           }
         }
