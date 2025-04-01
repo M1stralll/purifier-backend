@@ -12,7 +12,7 @@ class PromoRepository {
     private readonly filesService: FilesService,
   ) {}
 
-  async getPromosEndingTomorrow(currentDate: Date, tomorrow: Date) {
+  async getPromosEndingSoon(currentDate: Date, dateIn24Hours: Date) {
     const sqlQuery = `
     SELECT * 
     FROM promos 
@@ -21,7 +21,7 @@ class PromoRepository {
 
     const result = await this.databaseService.runQuery(sqlQuery, [
       currentDate.toISOString(),
-      tomorrow.toISOString(),
+      dateIn24Hours.toISOString(),
     ]);
 
     return result.rows;
@@ -41,7 +41,7 @@ class PromoRepository {
     const offset = (page - 1) * limit;
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
-    const allowedOrderFields = ['startDate', 'endDate', 'id']; // Список разрешённых полей
+    const allowedOrderFields = ['startDate', 'endDate', 'id'];
     const safeOrderBy = allowedOrderFields.includes(orderBy)
       ? orderBy
       : 'startDate';
@@ -124,7 +124,6 @@ class PromoRepository {
     try {
       await client.query('BEGIN');
 
-      // Вставляем основную информацию о промо-акции
       const insertPromoQuery = `
       INSERT INTO promos (
         title, slug, description, "shortDescription", "additionalInfo", "startDate", "endDate"
@@ -142,9 +141,8 @@ class PromoRepository {
         promoData.endDate,
       ]);
 
-      const promoId = promoResult.rows[0].id; // Получаем ID созданной акции
+      const promoId = promoResult.rows[0].id;
 
-      // Вставляем баннер в таблицу promos, если он есть
       if (promoData.banner) {
         const bannerUrl = promoData.banner.replace(`${domain}/`, '');
         await client.query(

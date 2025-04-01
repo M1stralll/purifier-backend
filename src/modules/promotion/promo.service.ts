@@ -56,21 +56,25 @@ export class PromoService {
     return this.promoRepository.delete(id);
   }
 
-  async getExpiredPromos() {
+  async getPromosEndingSoon() {
     const currentDate = new Date();
 
-    // Переводим текущую дату и дату завтрашнего дня в UTC
-    const tomorrow = new Date(currentDate);
-    tomorrow.setDate(currentDate.getDate() + 1);
+    // Устанавливаем конец текущего дня
+    const endOfDay = new Date(currentDate);
+    endOfDay.setHours(23, 59, 59, 999);
 
-    // Устанавливаем время на 00:00:00 для начала завтрашнего дня в UTC
-    tomorrow.setHours(0, 0, 0, 0);
+    // Устанавливаем дату через 24 часа
+    const dateIn24Hours = new Date(currentDate);
+    dateIn24Hours.setHours(currentDate.getHours() + 24);
 
-    // Создаем дату начала сегодняшнего дня (чтобы проверить акции до завтрашнего дня)
-    const startOfDay = new Date(currentDate);
-    startOfDay.setHours(0, 0, 0, 0);
+    // Логирование для отладки
+    console.log(
+      'Промоакции, которые заканчиваются с:',
+      currentDate.toISOString(),
+      'по:',
+      dateIn24Hours.toISOString(),
+    );
 
-    // Подготавливаем запрос для акций, которые заканчиваются завтра
-    return this.promoRepository.getPromosEndingTomorrow(startOfDay, tomorrow);
+    return this.promoRepository.getPromosEndingSoon(currentDate, dateIn24Hours);
   }
 }
