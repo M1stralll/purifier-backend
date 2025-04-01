@@ -12,7 +12,7 @@ export class TelegramService {
 
   // Асинхронная функция для инициализации
   private async init() {
-    const { default: fetch } = await import('node-fetch');
+    const { default: fetch } = await import('node-fetch'); // Динамический импорт
     this.fetch = fetch;
   }
 
