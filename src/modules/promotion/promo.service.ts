@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import PromoRepository from './promo.repository';
-import { ProductDto } from '../products/dto/product.dto';
+import { PromoDto } from './dto/promo.dto';
 
 @Injectable()
 export class PromoService {
@@ -42,12 +42,12 @@ export class PromoService {
   }
 
   // Создать акцию
-  async create(dto: ProductDto) {
+  async create(dto: PromoDto) {
     return this.promoRepository.create(dto);
   }
 
   // Обновить акцию
-  async update(slug: string, dto: ProductDto) {
+  async update(slug: string, dto: PromoDto) {
     const existing = await this.getBySlug(slug);
     return this.promoRepository.update(existing.id, dto);
   }

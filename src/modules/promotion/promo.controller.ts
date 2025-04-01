@@ -9,8 +9,10 @@ import {
   Query,
 } from '@nestjs/common';
 import { PromoService } from './promo.service';
-import { ProductDto } from '../products/dto/product.dto';
+import { PromoDto } from './dto/promo.dto';
+import { ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Promotion')
 @Controller('promotion')
 export class PromoController {
   constructor(private readonly promoService: PromoService) {}
@@ -36,12 +38,12 @@ export class PromoController {
   }
 
   @Post()
-  async create(@Body() dto: ProductDto) {
+  async create(@Body() dto: PromoDto) {
     return this.promoService.create(dto);
   }
 
   @Patch(':slug')
-  async update(@Param('slug') slug: string, @Body() dto: ProductDto) {
+  async update(@Param('slug') slug: string, @Body() dto: PromoDto) {
     return this.promoService.update(slug, dto);
   }
 
