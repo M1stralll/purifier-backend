@@ -63,6 +63,35 @@ class PromoRepository {
     };
   }
 
+  async getBySlug(slug: string) {
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+
+    const sqlQuery = `
+    SELECT 
+      p.*,
+      (
+        SELECT ARRAY(
+          SELECT CONCAT('${domain}/', url) 
+          FROM promo_images 
+          WHERE "promoId" = p.id
+          ORDER BY position
+        )
+      ) AS images,
+      CONCAT('${domain}/', p.banner) AS banner
+    FROM promos p
+    WHERE p.slug = $1
+    LIMIT 1;
+  `;
+
+    const result = await this.databaseService.runQuery(sqlQuery, [slug]);
+
+    if (!result.rows.length) {
+      throw new NotFoundException('Акция не найдена');
+    }
+
+    return result.rows[0];
+  }
+
   async create(promoData: {
     title: string;
     slug: string;
