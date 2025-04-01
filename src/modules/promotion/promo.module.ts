@@ -10,5 +10,6 @@ import { FilesModule } from '../files/files.module';
   imports: [ConfigModule, AuthenticationModule, FilesModule],
   providers: [PromoService, PromoRepository],
   controllers: [PromoController],
+  exports: [PromoService],
 })
 export class PromoModule {}

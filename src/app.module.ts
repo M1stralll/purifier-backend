@@ -1,5 +1,5 @@
 import { join } from 'path';
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import * as Joi from 'joi';
@@ -15,6 +15,10 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { SubCategoriesModule } from './modules/subCategories/subCategories.module';
 import { ServicesModule } from './modules/services/services.module';
 import { PromoModule } from './modules/promotion/promo.module';
+import { CronService } from './services/cron.service';
+import { CronModule } from './services/cron.module';
+import { TelegramModule } from './services/telegram.module';
+import { TelegramService } from './services/telegram.service';
 
 @Module({
   imports: [
@@ -27,6 +31,8 @@ import { PromoModule } from './modules/promotion/promo.module';
     MulterModule.register({
       dest: './public',
     }),
+    CronModule,
+    TelegramModule,
     ProductsModule,
     PromoModule,
     UsersModule,
@@ -59,6 +65,12 @@ import { PromoModule } from './modules/promotion/promo.module';
     }),
   ],
   controllers: [],
-  providers: [],
+  providers: [CronService, TelegramService],
 })
-export class AppModule {}
+export class AppModule implements OnModuleInit {
+  constructor(private readonly cronService: CronService) {}
+
+  onModuleInit() {
+    this.cronService.startCronJob();
+  }
+}

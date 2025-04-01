@@ -55,4 +55,22 @@ export class PromoService {
   async delete(id: number) {
     return this.promoRepository.delete(id);
   }
+
+  async getExpiredPromos() {
+    const currentDate = new Date();
+
+    // Переводим текущую дату и дату завтрашнего дня в UTC
+    const tomorrow = new Date(currentDate);
+    tomorrow.setDate(currentDate.getDate() + 1);
+
+    // Устанавливаем время на 00:00:00 для начала завтрашнего дня в UTC
+    tomorrow.setHours(0, 0, 0, 0);
+
+    // Создаем дату начала сегодняшнего дня (чтобы проверить акции до завтрашнего дня)
+    const startOfDay = new Date(currentDate);
+    startOfDay.setHours(0, 0, 0, 0);
+
+    // Подготавливаем запрос для акций, которые заканчиваются завтра
+    return this.promoRepository.getPromosEndingTomorrow(startOfDay, tomorrow);
+  }
 }

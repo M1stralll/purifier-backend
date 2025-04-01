@@ -12,6 +12,21 @@ class PromoRepository {
     private readonly filesService: FilesService,
   ) {}
 
+  async getPromosEndingTomorrow(currentDate: Date, tomorrow: Date) {
+    const sqlQuery = `
+    SELECT * 
+    FROM promos 
+    WHERE "endDate" BETWEEN $1 AND $2;
+  `;
+
+    const result = await this.databaseService.runQuery(sqlQuery, [
+      currentDate.toISOString(),
+      tomorrow.toISOString(),
+    ]);
+
+    return result.rows;
+  }
+
   async get({
     orderBy = 'startDate',
     sort = 'DESC',
