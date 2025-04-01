@@ -96,6 +96,8 @@ class PromoRepository {
     title: string;
     slug: string;
     description: string;
+    shortDescription?: string;
+    additionalInfo?: string;
     banner?: string;
     images?: string[];
     startDate?: string;
@@ -110,8 +112,8 @@ class PromoRepository {
       // Вставляем основную информацию о промо-акции
       const insertPromoQuery = `
       INSERT INTO promos (
-        title, slug, description, "startDate", "endDate"
-      ) VALUES ($1, $2, $3, $4, $5)
+        title, slug, description, "shortDescription", "additionalInfo", "startDate", "endDate"
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING id;
     `;
 
@@ -119,6 +121,8 @@ class PromoRepository {
         promoData.title,
         promoData.slug,
         promoData.description,
+        promoData.shortDescription || null,
+        promoData.additionalInfo || null,
         promoData.startDate,
         promoData.endDate,
       ]);
@@ -168,6 +172,8 @@ class PromoRepository {
     updateData: {
       title?: string;
       description?: string;
+      shortDescription?: string;
+      additionalInfo?: string;
       banner?: string | null;
       images?: string[] | null;
       startDate?: string;
@@ -206,14 +212,18 @@ class PromoRepository {
         `UPDATE promos SET
         title = COALESCE($1, title),
         description = COALESCE($2, description),
-        banner = COALESCE($3, banner), 
-        "startDate" = COALESCE($4, "startDate"),
-        "endDate" = COALESCE($5, "endDate"),
-        slug = COALESCE($6, slug)
-      WHERE id = $7`,
+        "shortDescription" = COALESCE($3, "shortDescription"),
+        "additionalInfo" = COALESCE($4, "additionalInfo"),
+        banner = COALESCE($5, banner), 
+        "startDate" = COALESCE($6, "startDate"),
+        "endDate" = COALESCE($7, "endDate"),
+        slug = COALESCE($8, slug)
+      WHERE id = $9`,
         [
           updateData.title,
           updateData.description,
+          updateData.shortDescription || null,
+          updateData.additionalInfo || null,
           updateData.banner
             ? updateData.banner.replace(`${domain}/`, '')
             : null,

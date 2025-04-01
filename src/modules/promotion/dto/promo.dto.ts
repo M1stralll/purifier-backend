@@ -21,6 +21,14 @@ export class PromoDto {
   description: string;
 
   @IsOptional()
+  @IsString()
+  shortDescription?: string;
+
+  @IsOptional()
+  @IsString()
+  additionalInfo?: string;
+
+  @IsOptional()
   @Transform(({ value }) => value.map(substringDomain))
   images?: string[];
 
@@ -28,7 +36,7 @@ export class PromoDto {
   @Transform(({ value }) =>
     typeof value === 'string' ? substringDomain(value) : value,
   )
-  banner?: string; // Баннер (для больших картинок)
+  banner?: string;
 
   @IsOptional()
   @IsDateString()
