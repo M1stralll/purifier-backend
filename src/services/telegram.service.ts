@@ -1,4 +1,4 @@
-import fetch from 'node-fetch';
+import fetch, { Response } from 'node-fetch';
 import { Injectable } from '@nestjs/common';
 
 const telegramUrl = `https://api.telegram.org/bot8044262312:AAGdjCsK_B3FGmvZSWnYpuWzo1LfO0zv5IU/`;
@@ -7,7 +7,7 @@ const telegramUrl = `https://api.telegram.org/bot8044262312:AAGdjCsK_B3FGmvZSWnY
 export class TelegramService {
   async sendNotification(text: string): Promise<void> {
     try {
-      const response = await fetch(`${telegramUrl}sendMessage`, {
+      const response: Response = await fetch(`${telegramUrl}sendMessage`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
