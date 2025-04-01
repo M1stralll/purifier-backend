@@ -20,13 +20,13 @@ export class PromoController {
   @Get()
   async getAll(
     @Query('orderBy') orderBy = 'createdAt',
-    @Query('sort') sort: 'ASC' | 'DESC' = 'DESC',
+    @Query('sort') sort?: 'ASC' | 'DESC', // Опциональный параметр
     @Query('page') page = 1,
     @Query('limit') limit = 12,
   ) {
     return this.promoService.getAll({
       orderBy,
-      sort,
+      sort: sort || 'DESC', // Если sort не передан, будет использоваться 'DESC'
       page: Number(page),
       limit: Number(limit),
     });

@@ -24,30 +24,30 @@ class PromoRepository {
     limit?: number;
   }) {
     const offset = (page - 1) * limit;
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE'); // Получаем домен
 
     const sqlQuery = `
-      WITH selected_promos AS (
-        SELECT 
-          *,
-          (
-            SELECT ARRAY(
-              SELECT CONCAT('${domain}/', url)
-              FROM promo_images
-              WHERE "promoId" = promos.id
-              ORDER BY position
-            )
-          ) AS images,
-          CONCAT('${domain}/', banner) AS banner
-        FROM promo_images
-        ORDER BY "${orderBy}" ${sort}
-        OFFSET ${offset}
-        LIMIT ${limit}
-      ),
-      total_count AS (SELECT COUNT(*) FROM promos)
-      SELECT *, (SELECT count FROM total_count) as total
-      FROM selected_promos
-    `;
+    WITH selected_promos AS (
+      SELECT 
+        *,
+        (
+          SELECT ARRAY(
+            SELECT CONCAT('${domain}/', url)
+            FROM promo_images
+            WHERE "promoId" = promos.id
+            ORDER BY position
+          )
+        ) AS images,
+        CONCAT('${domain}/', banner) AS banner -- Добавляем домен для баннера
+      FROM promos -- Заменил promo_images на promos для правильной выборки
+      ORDER BY "${orderBy}" ${sort}
+      OFFSET ${offset}
+      LIMIT ${limit}
+    ),
+    total_count AS (SELECT COUNT(*) FROM promos)
+    SELECT *, (SELECT count FROM total_count) as total
+    FROM selected_promos
+  `;
 
     const result = await this.databaseService.runQuery(sqlQuery);
 
