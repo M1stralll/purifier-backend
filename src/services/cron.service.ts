@@ -1,19 +1,14 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import cron from 'node-cron';
 import { TelegramService } from './telegram.service';
 import { PromoService } from '../modules/promotion/promo.service';
 
 @Injectable()
-export class CronService implements OnModuleInit {
+export class CronService {
   constructor(
     private readonly promoService: PromoService,
     private readonly telegramService: TelegramService,
   ) {}
-
-  // Этот метод будет вызван при старте приложения
-  onModuleInit() {
-    this.startCronJob();
-  }
 
   startCronJob() {
     console.log('Запуск крон');
