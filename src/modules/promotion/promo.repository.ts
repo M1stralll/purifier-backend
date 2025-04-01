@@ -139,7 +139,7 @@ class PromoRepository {
           image.replace(`${domain}/`, ''),
         );
         const insertImagesQuery = `
-        INSERT INTO promo_images ("promoId", url, type)
+        INSERT INTO promo_images ("promoId", url)
         VALUES ($1, $2, 'image')
       `;
 
