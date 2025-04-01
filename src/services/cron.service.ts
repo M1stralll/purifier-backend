@@ -1,7 +1,7 @@
 import cron from 'node-cron';
 import { Injectable } from '@nestjs/common';
 import { TelegramService } from './telegram.service';
-import { PromoService } from '../modules/promotion/promo.service'; // Сервис для Telegram уведомлений
+import { PromoService } from '../modules/promotion/promo.service';
 
 @Injectable()
 export class CronService {
@@ -11,14 +11,15 @@ export class CronService {
   ) {}
 
   startCronJob() {
-    cron.schedule('20 9 * * *', async () => {
+    console.log('Запуск крон');
+    cron.schedule('30 9 * * *', async () => {
       console.log('Проверка акций на истечение срока...');
       const expiredPromos = await this.promoService.getExpiredPromos();
 
       if (expiredPromos.length > 0) {
         for (const promo of expiredPromos) {
           await this.telegramService.sendNotification(
-            `Акция "${promo.title}" завершена!`,
+            `Акция "${promo.title}" скоро закончится!`,
           );
         }
       } else {
