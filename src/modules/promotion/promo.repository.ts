@@ -140,7 +140,7 @@ class PromoRepository {
         );
         const insertImagesQuery = `
         INSERT INTO promo_images ("promoId", url)
-        VALUES ($1, $2, 'image')
+        VALUES ($1, $2)
       `;
 
         for (const url of imageUrls) {
