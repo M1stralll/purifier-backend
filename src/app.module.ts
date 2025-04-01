@@ -67,10 +67,4 @@ import { TelegramService } from './services/telegram.service';
   controllers: [],
   providers: [CronService, TelegramService],
 })
-export class AppModule implements OnModuleInit {
-  constructor(private readonly cronService: CronService) {}
-
-  onModuleInit() {
-    this.cronService.startCronJob();
-  }
-}
+export class AppModule {}
