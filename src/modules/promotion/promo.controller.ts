@@ -69,13 +69,13 @@ export class PromoController {
     return this.promoService.create(dto);
   }
 
-  @Patch('promotion/:slug')
-  async update(@Param('slug') slug: string, @Body() dto: PromoDto) {
-    return this.promoService.update(slug, dto);
+  @Patch('promotion/:id')
+  async update(@Param('slug') id: number, @Body() dto: PromoDto) {
+    return this.promoService.update(id, dto);
   }
 
-  @Delete('promotion/:slug')
-  async delete(@Param('slug') slug: string) {
-    return this.promoService.delete(slug);
+  @Delete('promotion/:id')
+  async delete(@Param('id') id: number) {
+    return this.promoService.delete(id);
   }
 }
