@@ -14,6 +14,7 @@ import { BrandsModule } from './modules/brands/brands.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { SubCategoriesModule } from './modules/subCategories/subCategories.module';
 import { ServicesModule } from './modules/services/services.module';
+import { PromoModule } from './modules/promotion/promo.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { ServicesModule } from './modules/services/services.module';
       dest: './public',
     }),
     ProductsModule,
+    PromoModule,
     UsersModule,
     FilesModule,
     AuthenticationModule,
