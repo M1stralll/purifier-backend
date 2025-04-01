@@ -12,7 +12,7 @@ export class CronService {
 
   startCronJob() {
     console.log('Запуск крон');
-    cron.schedule('*/15 * * * *', async () => {
+    cron.schedule('0 21 * * * ', async () => {
       console.log('Проверка акций на истечение срока...');
       const expiredPromos = await this.promoService.getPromosEndingSoon();
 
