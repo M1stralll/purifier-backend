@@ -26,6 +26,11 @@ class PromoRepository {
     const offset = (page - 1) * limit;
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
+    const allowedOrderFields = ['startDate', 'endDate', 'id']; // Список разрешённых полей
+    const safeOrderBy = allowedOrderFields.includes(orderBy)
+      ? orderBy
+      : 'startDate';
+
     const sqlQuery = `
     WITH selected_promos AS (
       SELECT 
@@ -40,7 +45,7 @@ class PromoRepository {
         ) AS images,
         CONCAT('${domain}/', promos.banner) AS banner 
       FROM promos
-      ORDER BY "${orderBy}" ${sort}
+      ORDER BY "${safeOrderBy}" ${sort}
       OFFSET ${offset}
       LIMIT ${limit}
     ),
@@ -56,35 +61,6 @@ class PromoRepository {
       totalCount: Number(result.rows[0]?.total) || 0,
       hasNext: result.rows.length >= limit,
     };
-  }
-
-  async getBySlug(slug: string) {
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const sqlQuery = `
-    SELECT 
-      p.*,
-      (
-        SELECT ARRAY(
-          SELECT CONCAT('${domain}/', url) 
-          FROM promo_images 
-          WHERE "promoId" = p.id
-          ORDER BY position
-        )
-      ) AS images,
-      CONCAT('${domain}/', p.banner) AS banner
-    FROM promos p
-    WHERE p.slug = $1
-    LIMIT 1;
-  `;
-
-    const result = await this.databaseService.runQuery(sqlQuery, [slug]);
-
-    if (!result.rows.length) {
-      throw new NotFoundException('Акция не найдена');
-    }
-
-    return result.rows[0];
   }
 
   async create(promoData: {
