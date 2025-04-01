@@ -295,37 +295,45 @@ class PromoRepository {
     }
   }
 
-  async delete(slug: string) {
+  async delete(id: number) {
     const client = await this.databaseService.getPoolClient();
 
     try {
-      await client.query('BEGIN');
+      const currentImagesResponse = await client.query(
+        `SELECT url FROM product_images WHERE "promoId" = $1`,
+        [id],
+      );
+      const currentImages = currentImagesResponse.rows.map((row) => row.url);
 
-      // Удаляем связанные изображения
-      await client.query(
-        `
-      DELETE FROM promo_images 
-      WHERE "promoId" = (SELECT id FROM promos WHERE slug = $1)
-    `,
-        [slug],
+      for (const imageUrl of currentImages) {
+        const fileKey = imageUrl.split('/').pop();
+        await this.filesService.deleteFile(fileKey);
+      }
+
+      await this.removeImagesFromProduct(client, id);
+
+      const databaseResponse = await client.query(
+        `DELETE FROM products WHERE id = $1`,
+        [id],
       );
 
-      // Удаляем саму акцию
-      await client.query(
-        `
-      DELETE FROM promos WHERE slug = $1
-    `,
-        [slug],
-      );
-
-      await client.query('COMMIT');
-      return { success: true };
+      if (databaseResponse.rowCount === 0) {
+        throw new NotFoundException();
+      }
     } catch (error) {
-      await client.query('ROLLBACK');
-      throw new Error('Ошибка при удалении акции');
+      throw error;
     } finally {
       client.release();
     }
+  }
+
+  private async removeImagesFromProduct(client: PoolClient, productId: number) {
+    return client.query(
+      `
+          DELETE FROM promo_images WHERE "productId" = $1
+            `,
+      [productId],
+    );
   }
 
   private async addImagesToPromo(

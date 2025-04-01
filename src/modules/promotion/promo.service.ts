@@ -47,14 +47,12 @@ export class PromoService {
   }
 
   // Обновить акцию
-  async update(slug: string, dto: PromoDto) {
-    const existing = await this.getBySlug(slug);
-    return this.promoRepository.update(existing.id, dto);
+  async update(id: number, dto: PromoDto) {
+    return this.promoRepository.update(id, dto);
   }
 
   // Удалить акцию
-  async delete(slug: string) {
-    const existing = await this.getBySlug(slug);
-    return this.promoRepository.delete(existing.id);
+  async delete(id: number) {
+    return this.promoRepository.delete(id);
   }
 }
