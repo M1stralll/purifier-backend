@@ -22,17 +22,19 @@ export class PromoDto {
 
   @IsOptional()
   @Transform(({ value }) => value.map(substringDomain))
-  images?: string[]; // Массив изображений (для маленьких картинок)
+  images?: string[];
 
   @IsOptional()
-  @Transform(({ value }) => value.map(substringDomain))
+  @Transform(({ value }) =>
+    typeof value === 'string' ? substringDomain(value) : value,
+  )
   banner?: string; // Баннер (для больших картинок)
 
   @IsOptional()
   @IsDateString()
-  startDate?: string; // Дата начала акции
+  startDate?: string;
 
   @IsOptional()
   @IsDateString()
-  endDate?: string; // Дата окончания акции
+  endDate?: string;
 }
