@@ -13,7 +13,7 @@ class PromoRepository {
   ) {}
 
   async get({
-    orderBy = 'createdAt',
+    orderBy = 'startDate',
     sort = 'DESC',
     page = 1,
     limit = 12,
@@ -24,12 +24,12 @@ class PromoRepository {
     limit?: number;
   }) {
     const offset = (page - 1) * limit;
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE'); // Получаем домен
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
 
     const sqlQuery = `
     WITH selected_promos AS (
       SELECT 
-        *,
+        promos.*,
         (
           SELECT ARRAY(
             SELECT CONCAT('${domain}/', url)
@@ -38,8 +38,8 @@ class PromoRepository {
             ORDER BY position
           )
         ) AS images,
-        CONCAT('${domain}/', banner) AS banner -- Добавляем домен для баннера
-      FROM promos -- Заменил promo_images на promos для правильной выборки
+        CONCAT('${domain}/', promos.banner) AS banner 
+      FROM promos
       ORDER BY "${orderBy}" ${sort}
       OFFSET ${offset}
       LIMIT ${limit}
