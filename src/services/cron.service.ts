@@ -10,6 +10,7 @@ export class CronService implements OnModuleInit {
     private readonly telegramService: TelegramService,
   ) {}
 
+  // Этот метод будет вызван при старте приложения
   onModuleInit() {
     this.startCronJob();
   }
