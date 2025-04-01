@@ -300,7 +300,7 @@ class PromoRepository {
 
     try {
       const currentImagesResponse = await client.query(
-        `SELECT url FROM product_images WHERE "promoId" = $1`,
+        `SELECT url FROM promo_images WHERE "promoId" = $1`,
         [id],
       );
       const currentImages = currentImagesResponse.rows.map((row) => row.url);
@@ -313,7 +313,7 @@ class PromoRepository {
       await this.removeImagesFromPromo(client, id);
 
       const databaseResponse = await client.query(
-        `DELETE FROM products WHERE id = $1`,
+        `DELETE FROM promos WHERE id = $1`,
         [id],
       );
 
@@ -327,12 +327,12 @@ class PromoRepository {
     }
   }
 
-  private async removeImagesFromPromo(client: PoolClient, productId: number) {
+  private async removeImagesFromPromo(client: PoolClient, promoId: number) {
     return client.query(
       `
           DELETE FROM promo_images WHERE "promoId" = $1
             `,
-      [productId],
+      [promoId],
     );
   }
 
