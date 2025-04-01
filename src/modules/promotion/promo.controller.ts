@@ -13,11 +13,11 @@ import { PromoDto } from './dto/promo.dto';
 import { ApiQuery, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('Promotion')
-@Controller('promotion')
+@Controller()
 export class PromoController {
   constructor(private readonly promoService: PromoService) {}
 
-  @Get()
+  @Get('promotions')
   @ApiQuery({
     name: 'orderBy',
     required: false,
@@ -59,22 +59,22 @@ export class PromoController {
     });
   }
 
-  @Get(':slug')
+  @Get('promotion/:slug')
   async getBySlug(@Param('slug') slug: string) {
     return this.promoService.getBySlug(slug);
   }
 
-  @Post()
+  @Post('promotion')
   async create(@Body() dto: PromoDto) {
     return this.promoService.create(dto);
   }
 
-  @Patch(':slug')
+  @Patch('promotion/:slug')
   async update(@Param('slug') slug: string, @Body() dto: PromoDto) {
     return this.promoService.update(slug, dto);
   }
 
-  @Delete(':slug')
+  @Delete('promotion/:slug')
   async delete(@Param('slug') slug: string) {
     return this.promoService.delete(slug);
   }
