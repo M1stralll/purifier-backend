@@ -70,7 +70,7 @@ export class PromoController {
   }
 
   @Patch('promotion/:id')
-  async update(@Param('slug') id: number, @Body() dto: PromoDto) {
+  async update(@Param('id') id: number, @Body() dto: PromoDto) {
     return this.promoService.update(id, dto);
   }
 

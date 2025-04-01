@@ -310,7 +310,7 @@ class PromoRepository {
         await this.filesService.deleteFile(fileKey);
       }
 
-      await this.removeImagesFromProduct(client, id);
+      await this.removeImagesFromPromo(client, id);
 
       const databaseResponse = await client.query(
         `DELETE FROM products WHERE id = $1`,
@@ -327,10 +327,10 @@ class PromoRepository {
     }
   }
 
-  private async removeImagesFromProduct(client: PoolClient, productId: number) {
+  private async removeImagesFromPromo(client: PoolClient, productId: number) {
     return client.query(
       `
-          DELETE FROM promo_images WHERE "productId" = $1
+          DELETE FROM promo_images WHERE "promoId" = $1
             `,
       [productId],
     );
