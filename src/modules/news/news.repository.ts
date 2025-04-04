@@ -38,7 +38,7 @@ WITH selected_news AS (
     news.*,
     (
       SELECT ARRAY(
-        SELECT CONCAT($1, url)
+        SELECT CONCAT('${domain}/', url)
         FROM news_images
         WHERE "newsId" = news.id
         ORDER BY position
@@ -46,8 +46,8 @@ WITH selected_news AS (
     ) AS images
   FROM news
   ORDER BY "${safeOrderBy}" ${sort}
-  OFFSET $2
-  LIMIT $3
+  OFFSET ${offset}
+  LIMIT ${limit}
 ),
 total_count AS (SELECT COUNT(*) FROM news)
 SELECT *, (SELECT COUNT(*) FROM total_count) AS total
@@ -201,7 +201,7 @@ FROM selected_news;
       return { success: true };
     } catch (error) {
       await client.query('ROLLBACK');
-      throw new Error('Ошибка при обновлении акции');
+      throw new Error('Ошибка при обновлении новости');
     } finally {
       client.release();
     }
