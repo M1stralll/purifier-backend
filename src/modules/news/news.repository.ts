@@ -14,7 +14,7 @@ class NewsRepository {
   ) {}
 
   async get({
-    orderBy = 'startDate',
+    orderBy = 'createDate',
     sort = 'DESC',
     page = 1,
     limit = 12,
@@ -33,26 +33,26 @@ class NewsRepository {
       : 'createDate';
 
     const sqlQuery = `
-    WITH selected_news AS (
-      SELECT 
-        news.*,
-        (
-          SELECT ARRAY(
-            SELECT CONCAT('${domain}/', url)
-            FROM news_images
-            WHERE "newsId" = news.id
-            ORDER BY position
-          )
-        ) AS images,
-      FROM news
-      ORDER BY "${safeOrderBy}" ${sort}
-      OFFSET ${offset}
-      LIMIT ${limit}
-    ),
-    total_count AS (SELECT COUNT(*) FROM news)
-    SELECT *, (SELECT count FROM total_count) as total
-    FROM selected_news
-  `;
+WITH selected_news AS (
+  SELECT 
+    news.*,
+    (
+      SELECT ARRAY(
+        SELECT CONCAT($1, url)
+        FROM news_images
+        WHERE "newsId" = news.id
+        ORDER BY position
+      )
+    ) AS images
+  FROM news
+  ORDER BY "${safeOrderBy}" ${sort}
+  OFFSET $2
+  LIMIT $3
+),
+total_count AS (SELECT COUNT(*) FROM news)
+SELECT *, (SELECT COUNT(*) FROM total_count) AS total
+FROM selected_news;
+`;
 
     const result = await this.databaseService.runQuery(sqlQuery);
 
@@ -71,11 +71,11 @@ class NewsRepository {
       await client.query('BEGIN');
 
       const insertPromoQuery = `
-      INSERT INTO news (
-        title, slug, description, "shortDescription", "additionalInfo", "startDate", "endDate"
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING id;
-    `;
+  INSERT INTO news (
+    title, description, "startDate", "endDate", "withCatalogButton"
+  ) VALUES ($1, $2, $3, $4, $5)
+  RETURNING id;
+`;
 
       const newsResult = await client.query(insertPromoQuery, [
         newsData.title,
