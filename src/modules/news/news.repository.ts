@@ -131,7 +131,7 @@ FROM selected_news;
         title = COALESCE($1, title),
         description = COALESCE($2, description),
         "createDate" = COALESCE($3, "createDate"),
-        "withCatalogButton" = COALESCE($4, "withCatalogButton"),
+        "withCatalogButton" = COALESCE($4, "withCatalogButton")
       WHERE id = $5`,
         [
           updateData.title,
