@@ -19,6 +19,7 @@ import { CronService } from './services/cron.service';
 import { CronModule } from './services/cron.module';
 import { TelegramModule } from './services/telegram.module';
 import { TelegramService } from './services/telegram.service';
+import { NewsModule } from './modules/news/news.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { TelegramService } from './services/telegram.service';
     TelegramModule,
     ProductsModule,
     PromoModule,
+    NewsModule,
     UsersModule,
     FilesModule,
     AuthenticationModule,
