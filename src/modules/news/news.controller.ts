@@ -59,6 +59,11 @@ export class NewsController {
     });
   }
 
+  @Get('promotion/:slug')
+  async getBySlug(@Param('slug') slug: string) {
+    return this.newsService.getBySlug(slug);
+  }
+
   @Post('news')
   async create(@Body() dto: NewsDto) {
     return this.newsService.create(dto);

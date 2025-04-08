@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { NewsDto } from './dto/news.dto';
 import NewsRepository from './news.repository';
 
@@ -29,6 +29,14 @@ export class NewsService {
       totalCount: result.totalCount,
       next: result.hasNext ? page + 1 : null,
     };
+  }
+
+  async getBySlug(slug: string) {
+    const promo = await this.newsRepository.getBySlug(slug);
+    if (!promo) {
+      throw new NotFoundException('Акция не найдена');
+    }
+    return promo;
   }
 
   async create(dto: NewsDto) {

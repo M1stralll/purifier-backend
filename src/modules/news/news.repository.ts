@@ -63,6 +63,34 @@ FROM selected_news;
     };
   }
 
+  async getBySlug(slug: string) {
+    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+
+    const sqlQuery = `
+    SELECT 
+      p.*,
+      (
+        SELECT ARRAY(
+          SELECT CONCAT('${domain}/', url) 
+          FROM news_images 
+          WHERE "newsId" = p.id
+          ORDER BY position
+        )
+      ) AS images
+    FROM news p
+    WHERE p.slug = $1
+    LIMIT 1;
+  `;
+
+    const result = await this.databaseService.runQuery(sqlQuery, [slug]);
+
+    if (!result.rows.length) {
+      throw new NotFoundException('Акция не найдена');
+    }
+
+    return result.rows[0];
+  }
+
   async create(newsData: NewsDto) {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
     const client = await this.databaseService.getPoolClient();
@@ -72,8 +100,8 @@ FROM selected_news;
 
       const insertPromoQuery = `
   INSERT INTO news (
-    title, description, "createDate", "withCatalogButton"
-  ) VALUES ($1, $2, $3, $4)
+    title, description, "createDate", "withCatalogButton", slug, shortDescription
+  ) VALUES ($1, $2, $3, $4, $5, $6)
   RETURNING id;
 `;
 
@@ -82,6 +110,8 @@ FROM selected_news;
         newsData.description,
         newsData.createDate,
         newsData.withCatalogButton,
+        newsData.slug,
+        newsData.shortDescription,
       ]);
 
       const newsId = newsResult.rows[0].id;
@@ -132,12 +162,16 @@ FROM selected_news;
         description = COALESCE($2, description),
         "createDate" = COALESCE($3, "createDate"),
         "withCatalogButton" = COALESCE($4, "withCatalogButton")
+        slug = COALESCE($5, slug),
+        shortDescription = COALESCE($6, shortDescription),
       WHERE id = $5`,
         [
           updateData.title,
           updateData.description,
           updateData.createDate,
           updateData.withCatalogButton,
+          updateData.slug,
+          updateData.shortDescription,
           id,
         ],
       );

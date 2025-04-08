@@ -15,6 +15,14 @@ export class NewsDto {
 
   @IsString()
   @IsNotEmpty()
+  slug: string;
+
+  @IsString()
+  @IsNotEmpty()
+  shortDescription: string;
+
+  @IsString()
+  @IsNotEmpty()
   description: string;
 
   @IsOptional()
