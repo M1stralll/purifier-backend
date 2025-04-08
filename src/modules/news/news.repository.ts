@@ -158,13 +158,13 @@ FROM selected_news;
       // 3. Обновляем основные поля
       await client.query(
         `UPDATE news SET
-        title = COALESCE($1, title),
-        description = COALESCE($2, description),
-        "createDate" = COALESCE($3, "createDate"),
-        "withCatalogButton" = COALESCE($4, "withCatalogButton"),
-        slug = COALESCE($5, slug),
-        shortDescription = COALESCE($6, shortDescription)
-      WHERE id = $7`,
+    title = COALESCE($1, title),
+    description = COALESCE($2, description),
+    "createDate" = COALESCE($3, "createDate"),
+    "withCatalogButton" = COALESCE($4, "withCatalogButton"),
+    slug = COALESCE($5, slug),
+    "shortDescription" = COALESCE($6, "shortDescription")
+  WHERE id = $7`,
         [
           updateData.title,
           updateData.description,
