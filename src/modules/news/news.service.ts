@@ -34,7 +34,7 @@ export class NewsService {
   async getBySlug(slug: string) {
     const promo = await this.newsRepository.getBySlug(slug);
     if (!promo) {
-      throw new NotFoundException('Акция не найдена');
+      throw new NotFoundException('news не найдена');
     }
     return promo;
   }

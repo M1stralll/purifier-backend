@@ -59,7 +59,7 @@ export class NewsController {
     });
   }
 
-  @Get('promotion/:slug')
+  @Get('news/:slug')
   async getBySlug(@Param('slug') slug: string) {
     return this.newsService.getBySlug(slug);
   }
