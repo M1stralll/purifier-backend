@@ -100,7 +100,7 @@ FROM selected_news;
 
       const insertPromoQuery = `
   INSERT INTO news (
-    title, description, "createDate", "withCatalogButton", slug, shortDescription
+    title, description, "createDate", "withCatalogButton", slug, "shortDescription"
   ) VALUES ($1, $2, $3, $4, $5, $6)
   RETURNING id;
 `;
