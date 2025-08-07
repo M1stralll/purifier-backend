@@ -9,11 +9,13 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { v4 } from 'uuid';
+import sharp from 'sharp';
 
 @Injectable()
 export class FilesService {
   private s3Client: S3Client;
   private bucketName: string;
+  private allowedFormats: string[] = ['image/jpeg', 'image/png', 'image/bmp'];
 
   constructor(private readonly configService: ConfigService) {
     this.s3Client = new S3Client({
@@ -29,6 +31,7 @@ export class FilesService {
   }
 
   async uploadFile(file: any) {
+    await this.convertFileToWebp(file);
     const fileKey = `${v4()}${path.extname(file.originalname)}`;
 
     const params = {
@@ -96,5 +99,20 @@ export class FilesService {
     } catch (error) {
       throw new InternalServerErrorException('Failed to retrieve file from S3');
     }
+  }
+
+  private async convertFileToWebp(file: any) {
+    if (this.allowedFormats.includes(file.mimetype)) {
+      const newName = file.originalname.replace(
+        /\.(jpg|jpeg|png|bmp)$/i,
+        '.webp',
+      );
+      const buffer = await sharp(file.buffer).webp({ quality: 70 }).toBuffer();
+      file.originalname = newName;
+      file.buffer = buffer;
+      file.mimetype = 'image/webmp';
+      return file;
+    }
+    return file;
   }
 }
