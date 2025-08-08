@@ -1,0 +1,9 @@
+{
+  "build": {
+    "nixpacks": {
+      "variables": {
+        "NODE_VERSION": "20.11.1"
+      }
+    }
+  }
+}
