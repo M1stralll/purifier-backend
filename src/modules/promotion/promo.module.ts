@@ -1,14 +1,21 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule } from '@nestjs/config';
 import { PromoService } from './promo.service';
 import { PromoController } from './promo.controller';
-import PromoRepository from './promo.repository';
-import { ConfigModule } from '@nestjs/config';
+import { PromotionRepository } from './promotion.repository';
+import { PromotionQueryRepository } from './promotion-query.repository';
+import { Promotion } from './entities/promotion.entity';
+import { PromotionImage } from './entities/promotion-image.entity';
 import { AuthenticationModule } from '../authentication/authentication.module';
-import { FilesModule } from '../files/files.module';
 
 @Module({
-  imports: [ConfigModule, AuthenticationModule, FilesModule],
-  providers: [PromoService, PromoRepository],
+  imports: [
+    TypeOrmModule.forFeature([Promotion, PromotionImage]),
+    ConfigModule,
+    AuthenticationModule,
+  ],
+  providers: [PromoService, PromotionRepository, PromotionQueryRepository],
   controllers: [PromoController],
   exports: [PromoService],
 })

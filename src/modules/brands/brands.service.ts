@@ -1,154 +1,206 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Knex, knex } from 'knex';
-import { ConfigService } from '@nestjs/config';
-import DatabaseService from '../../database/database.service';
 import BrandDto from './brand.dto';
-import BrandModel from './brand.model';
+import { Brand } from './entities/brand.entity';
+import { BrandsRepository } from './brands.repository';
+import { BrandsQueryRepository } from './brands-query.repository';
 
 /**
- * Service responsible for managing brands in the database
+ * Service responsible for brand business logic
  */
 @Injectable()
 export class BrandsService {
-  private readonly knex: Knex;
-
   constructor(
-    private readonly databaseService: DatabaseService,
-    private readonly configService: ConfigService,
-  ) {
-    this.knex = knex({
-      client: 'postgresql',
-      connection: {
-        host: this.configService.get('POSTGRES_HOST'),
-        port: this.configService.get('POSTGRES_PORT'),
-        user: this.configService.get('POSTGRES_USER'),
-        password: this.configService.get('POSTGRES_PASSWORD'),
-        database: this.configService.get('POSTGRES_DB'),
-      },
-    });
+    private readonly brandsRepository: BrandsRepository,
+    private readonly brandsQueryRepository: BrandsQueryRepository,
+  ) {}
+
+  /**
+   * Retrieves all brands
+   * @returns {Promise<Brand[]>} Array of brands
+   */
+  async getBrands(): Promise<Brand[]> {
+    return this.brandsRepository.findAll();
   }
 
   /**
-   * Retrieves all brands from the database
-   * @returns {Promise<BrandModel[]>} Array of brand models sorted by title
+   * Retrieves a single brand by ID
+   * @param {number} id - Brand ID
+   * @returns {Promise<Brand>} The brand entity
+   * @throws {NotFoundException} If brand doesn't exist
    */
-  async getBrands(): Promise<BrandModel[]> {
-    const brands = await this.knex('brands')
-      .select('*')
-      .orderBy('title', 'asc');
-
-    return brands.map((brand) => new BrandModel(brand));
-  }
-
-  /**
-   * Retrieves a single brand by its ID
-   * @param {number} id - The brand ID
-   * @returns {Promise<BrandModel>} The brand model
-   * @throws {NotFoundException} If brand with given ID doesn't exist
-   */
-  async getBrandById(id: number): Promise<BrandModel> {
-    const brand = await this.knex('brands').where('id', id).first();
+  async getBrandById(id: number): Promise<Brand> {
+    const brand = await this.brandsRepository.findById(id);
 
     if (!brand) {
       throw new NotFoundException(`Brand with ID ${id} not found`);
     }
 
-    return new BrandModel(brand);
+    return brand;
   }
 
   /**
-   * Retrieves a brand by its title
-   * @param {string} title - The brand title to search for
-   * @returns {Promise<BrandModel | null>} The brand model or null if not found
+   * Retrieves a brand by title
+   * @param {string} title - Brand title
+   * @returns {Promise<Brand | null>} Brand or null
    */
-  async getBrandByTitle(title: string): Promise<BrandModel | null> {
-    const brand = await this.knex('brands').where('title', title).first();
-
-    return brand ? new BrandModel(brand) : null;
+  async getBrandByTitle(title: string): Promise<Brand | null> {
+    return this.brandsRepository.findByTitle(title);
   }
 
   /**
-   * Creates a new brand in the database
-   * @param {BrandDto} brandData - The brand data to create
-   * @returns {Promise<BrandModel>} The created brand model
-   * @throws {Error} If database operation fails
+   * Creates a new brand
+   * @param {BrandDto} brandData - Brand data
+   * @returns {Promise<Brand>} Created brand
    */
-  async createBrand(brandData: BrandDto): Promise<BrandModel> {
-    const trx = await this.knex.transaction();
-
-    try {
-      const [brand] = await trx('brands')
-        .insert({ title: brandData.title })
-        .returning('*');
-
-      await trx.commit();
-      return new BrandModel(brand);
-    } catch (error) {
-      await trx.rollback();
-      throw error;
-    }
+  async createBrand(brandData: BrandDto): Promise<Brand> {
+    return this.brandsRepository.create(brandData);
   }
 
   /**
    * Updates an existing brand
-   * @param {number} id - The brand ID to update
-   * @param {BrandDto} brandData - The new brand data
-   * @returns {Promise<BrandModel>} The updated brand model
-   * @throws {NotFoundException} If brand with given ID doesn't exist
-   * @throws {Error} If database operation fails
+   * @param {number} id - Brand ID
+   * @param {BrandDto} brandData - New brand data
+   * @returns {Promise<Brand>} Updated brand
+   * @throws {NotFoundException} If brand doesn't exist
    */
-  async updateBrand(id: number, brandData: BrandDto): Promise<BrandModel> {
-    const trx = await this.knex.transaction();
+  async updateBrand(id: number, brandData: BrandDto): Promise<Brand> {
+    const updatedBrand = await this.brandsRepository.update(id, brandData);
 
-    try {
-      const [brand] = await trx('brands')
-        .where('id', id)
-        .update({ title: brandData.title })
-        .returning('*');
+    if (!updatedBrand) {
+      throw new NotFoundException(`Brand with ID ${id} not found`);
+    }
 
-      if (!brand) {
-        await trx.rollback();
-        throw new NotFoundException(`Brand with ID ${id} not found`);
-      }
+    return updatedBrand;
+  }
 
-      await trx.commit();
-      return new BrandModel(brand);
-    } catch (error) {
-      await trx.rollback();
-      throw error;
+  /**
+   * Deletes a brand
+   * @param {number} id - Brand ID
+   * @returns {Promise<void>}
+   * @throws {NotFoundException} If brand doesn't exist
+   */
+  async deleteBrand(id: number): Promise<void> {
+    const deleted = await this.brandsRepository.delete(id);
+
+    if (!deleted) {
+      throw new NotFoundException(`Brand with ID ${id} not found`);
     }
   }
 
   /**
-   * Deletes a brand and updates related products
-   * Sets brandId to NULL for all products associated with this brand
-   * @param {number} id - The brand ID to delete
-   * @returns {Promise<void>}
-   * @throws {NotFoundException} If brand with given ID doesn't exist
-   * @throws {Error} If database operation fails
+   * Gets brands with product count
+   * @returns {Promise<Array>} Brands with product count
    */
-  async deleteBrand(id: number): Promise<void> {
-    const trx = await this.knex.transaction();
+  async getBrandsWithProductCount() {
+    return this.brandsQueryRepository.findAllWithProductCount();
+  }
 
-    try {
-      // First, check if brand exists
-      const brand = await trx('brands').where('id', id).first();
+  /**
+   * Gets brand statistics
+   * @param {number} id - Brand ID
+   * @returns {Promise<object>} Brand with stats
+   * @throws {NotFoundException} If brand doesn't exist
+   */
+  async getBrandWithStats(id: number) {
+    const brand = await this.getBrandById(id);
+    const stats = await this.brandsQueryRepository.getBrandStats(id);
 
-      if (!brand) {
-        await trx.rollback();
-        throw new NotFoundException(`Brand with ID ${id} not found`);
-      }
+    return {
+      brand,
+      ...stats,
+    };
+  }
 
-      // Set brandId to NULL for all products with this brand
-      await trx('products').where('brandId', id).update({ brandId: null });
-
-      // Delete the brand
-      await trx('brands').where('id', id).delete();
-
-      await trx.commit();
-    } catch (error) {
-      await trx.rollback();
-      throw error;
+  /**
+   * Search brands
+   * @param {string} searchTerm - Search term
+   * @returns {Promise<Brand[]>} Found brands
+   */
+  async searchBrands(searchTerm: string): Promise<Brand[]> {
+    if (!searchTerm || searchTerm.trim() === '') {
+      return this.brandsRepository.findAll();
     }
+
+    return this.brandsQueryRepository.search(searchTerm);
+  }
+
+  /**
+   * Get brands with pagination
+   * @param {number} page - Page number
+   * @param {number} limit - Items per page
+   * @param {string} search - Search term
+   * @returns {Promise<object>} Paginated response
+   */
+  async getBrandsPaginated(page = 1, limit = 10, search?: string) {
+    return this.brandsQueryRepository.findPaginated(page, limit, search);
+  }
+
+  /**
+   * Get product count for brand
+   * @param {number} id - Brand ID
+   * @returns {Promise<number>} Product count
+   */
+  async getProductCount(id: number): Promise<number> {
+    return this.brandsQueryRepository.countProducts(id);
+  }
+
+  /**
+   * Get popular brands
+   * @param {number} limit - Number of brands to return
+   * @returns {Promise<Array>} Popular brands
+   */
+  async getPopularBrands(limit = 10) {
+    return this.brandsQueryRepository.findPopularBrands(limit);
+  }
+
+  /**
+   * Checks if brand title is available
+   * @param {string} title - Brand title to check
+   * @param {number} excludeId - ID to exclude from check (for updates)
+   * @returns {Promise<boolean>} True if title is available
+   */
+  async isTitleAvailable(title: string, excludeId?: number): Promise<boolean> {
+    const existing = await this.brandsRepository.findByTitle(title);
+
+    if (!existing) {
+      return true;
+    }
+
+    return excludeId !== undefined && existing.id === excludeId;
+  }
+
+  /**
+   * Check existence
+   * @param {string} title - Brand title
+   * @returns {Promise<object>} Existence info
+   */
+  async checkExistence(title: string) {
+    return this.brandsQueryRepository.checkExistence(title);
+  }
+
+  /**
+   * Check if title exists
+   * @param {string} title - Brand title
+   * @param {number} excludeId - ID to exclude
+   * @returns {Promise<boolean>} True if exists
+   */
+  async checkTitleExists(title: string, excludeId?: number): Promise<boolean> {
+    return this.brandsQueryRepository.checkTitleExists(title, excludeId);
+  }
+
+  /**
+   * Check if brand can be safely deleted
+   * @param {number} id - Brand ID
+   * @returns {Promise<object>} Dependencies info
+   */
+  async checkCanDelete(id: number) {
+    const brand = await this.getBrandById(id);
+    const dependencies = await this.brandsQueryRepository.checkDependencies(id);
+
+    return {
+      canDelete: dependencies.activeProducts === 0,
+      brand,
+      dependencies,
+    };
   }
 }

@@ -1,13 +1,21 @@
 import { Module } from '@nestjs/common';
-import { SubCategoriesRepository } from './subCategories.repository';
-import { SubCategoriesService } from './subCategories.service';
-import { SubCategoriesController } from './subCategories.controller';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
-import { FilesModule } from '../files/files.module';
+import { SubCategoriesService } from './subCategories.service';
+import { SubCategoryRepository } from './subcategory.repository';
+import { SubCategoryQueryRepository } from './subcategory-query.repository';
+import { SubCategoriesController } from './subCategories.controller';
+import { SubCategory } from './entities/subcategory.entity';
+import { AuthenticationModule } from '../authentication/authentication.module';
 
 @Module({
-  imports: [ConfigModule, FilesModule],
+  imports: [
+    TypeOrmModule.forFeature([SubCategory]),
+    ConfigModule,
+    AuthenticationModule,
+  ],
   controllers: [SubCategoriesController],
-  providers: [SubCategoriesService, SubCategoriesRepository],
+  providers: [SubCategoriesService, SubCategoryRepository, SubCategoryQueryRepository],
+  exports: [SubCategoriesService],
 })
 export class SubCategoriesModule {}

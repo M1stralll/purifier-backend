@@ -62,11 +62,13 @@ export default class BrandsController {
     @Param('id', ParseIntPipe) id: number,
     @Body() brandData: BrandDto,
   ) {
-    // Check if another brand with this title already exists
-    const existingBrand = await this.brandsService.getBrandByTitle(
+    // Check if title is available for this brand
+    const isAvailable = await this.brandsService.isTitleAvailable(
       brandData.title,
+      id,
     );
-    if (existingBrand && existingBrand.id !== id) {
+
+    if (!isAvailable) {
       throw new ConflictException(
         `Brand with title "${brandData.title}" already exists`,
       );
@@ -86,11 +88,12 @@ export default class BrandsController {
   @ApiBearerAuth('defaultBearerAuth')
   @UseGuards(JwtAuthGuard)
   async createBrand(@Body() brandData: BrandDto) {
-    // Check if brand with this title already exists
-    const existingBrand = await this.brandsService.getBrandByTitle(
+    // Check if title is available
+    const isAvailable = await this.brandsService.isTitleAvailable(
       brandData.title,
     );
-    if (existingBrand) {
+
+    if (!isAvailable) {
       throw new ConflictException(
         `Brand with title "${brandData.title}" already exists`,
       );

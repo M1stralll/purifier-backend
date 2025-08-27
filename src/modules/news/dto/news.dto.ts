@@ -6,7 +6,7 @@ import {
   IsDateString,
   IsBoolean,
 } from 'class-validator';
-import { substringDomain } from 'src/utils/substringDomain';
+import { substringDomain } from '../../../utils/substringDomain';
 
 export class NewsDto {
   @IsString()

@@ -1,11 +1,16 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { BrandsService } from './brands.service';
+import { BrandsRepository } from './brands.repository';
+import { BrandsQueryRepository } from './brands-query.repository';
 import BrandsController from './brands.controller';
-import { ConfigModule } from '@nestjs/config';
+import { Brand } from './entities/brand.entity';
+import { Product } from '../products/entities/product.entity';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [TypeOrmModule.forFeature([Brand, Product])],
   controllers: [BrandsController],
-  providers: [BrandsService],
+  providers: [BrandsService, BrandsRepository, BrandsQueryRepository],
+  exports: [BrandsService],
 })
 export class BrandsModule {}

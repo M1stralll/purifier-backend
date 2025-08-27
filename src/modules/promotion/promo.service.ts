@@ -1,80 +1,83 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import PromoRepository from './promo.repository';
-import { PromoDto } from './dto/promo.dto';
+import { PromotionRepository } from './promotion.repository';
+import { PromotionQueryRepository } from './promotion-query.repository';
+import { PromoDto, GetPromotionsQuery } from './dto/promo.dto';
 
 @Injectable()
 export class PromoService {
-  constructor(private readonly promoRepository: PromoRepository) {}
+  constructor(
+    private readonly promotionRepository: PromotionRepository,
+    private readonly promotionQueryRepository: PromotionQueryRepository,
+  ) {}
 
-  // Получить все акции (с пагинацией)
-  async getAll({
-    orderBy = 'createdAt',
-    sort = 'DESC',
-    page = 1,
-    limit = 12,
-  }: {
-    orderBy?: string;
-    sort?: 'ASC' | 'DESC';
-    page?: number;
-    limit?: number;
-  }) {
-    const result = await this.promoRepository.get({
-      orderBy,
-      sort,
-      page,
-      limit,
-    });
+  async getAll(filters: GetPromotionsQuery) {
+    const result = await this.promotionQueryRepository.findWithPagination(
+      filters,
+    );
 
     return {
       items: result.items,
       totalCount: result.totalCount,
-      next: result.hasNext ? page + 1 : null,
+      next: result.hasNext ? filters.page + 1 : null,
     };
   }
 
-  // Получить акцию по slug
   async getBySlug(slug: string) {
-    const promo = await this.promoRepository.getBySlug(slug);
-    if (!promo) {
-      throw new NotFoundException('Акция не найдена');
+    const promotion = await this.promotionQueryRepository.findBySlugWithDetails(
+      slug,
+    );
+    if (!promotion) {
+      throw new NotFoundException(`Promotion with slug "${slug}" not found`);
     }
-    return promo;
+    return promotion;
   }
 
-  // Создать акцию
   async create(dto: PromoDto) {
-    return this.promoRepository.create(dto);
+    const slugExists = await this.promotionQueryRepository.checkSlugExists(
+      dto.slug,
+    );
+    if (slugExists) {
+      throw new NotFoundException(
+        `Promotion with slug "${dto.slug}" already exists`,
+      );
+    }
+
+    return this.promotionRepository.create(dto);
   }
 
-  // Обновить акцию
   async update(id: number, dto: PromoDto) {
-    return this.promoRepository.update(id, dto);
+    const slugExists = await this.promotionQueryRepository.checkSlugExists(
+      dto.slug,
+      id,
+    );
+    if (slugExists) {
+      throw new NotFoundException(
+        `Promotion with slug "${dto.slug}" already exists`,
+      );
+    }
+
+    const promotion = await this.promotionRepository.update(id, dto);
+    if (!promotion) {
+      throw new NotFoundException(`Promotion with ID ${id} not found`);
+    }
+    return promotion;
   }
 
-  // Удалить акцию
   async delete(id: number) {
-    return this.promoRepository.delete(id);
+    const deleted = await this.promotionRepository.delete(id);
+    if (!deleted) {
+      throw new NotFoundException(`Promotion with ID ${id} not found`);
+    }
   }
 
   async getPromosEndingSoon() {
     const currentDate = new Date();
-
-    // Устанавливаем конец текущего дня
-    const endOfDay = new Date(currentDate);
-    endOfDay.setHours(23, 59, 59, 999);
-
-    // Устанавливаем дату через 24 часа
     const dateIn24Hours = new Date(currentDate);
     dateIn24Hours.setHours(currentDate.getHours() + 24);
 
-    // Логирование для отладки
-    console.log(
-      'Промоакции, которые заканчиваются с:',
-      currentDate.toISOString(),
-      'по:',
-      dateIn24Hours.toISOString(),
+    return this.promotionQueryRepository.findPromosEndingSoon(
+      currentDate,
+      dateIn24Hours,
     );
-
-    return this.promoRepository.getPromosEndingSoon(currentDate, dateIn24Hours);
   }
 }

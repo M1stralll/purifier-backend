@@ -13,16 +13,17 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
-import FindOneParams from 'src/utils/findOneParams';
-import { OrderParams } from 'src/utils/orderParams';
+import FindOneParams from '../../utils/findOneParams';
+import { OrderParams } from '../../utils/orderParams';
 import { JwtAuthGuard } from '../authentication/jwt-authentication.guard';
-import { GetProductsByCategoryQuery } from './dto/getProductsByCategoryQuery';
-import { GetProductsByPriceQuery } from './dto/getProductsByPriceQuery';
-import { ProductDto } from './dto/product.dto';
+import { 
+  ProductDto, 
+  GetProductsByCategoryQuery, 
+  GetProductsByPriceQuery, 
+  SearchProductsQuery, 
+  LoadMorePagination 
+} from './dto/product.dto';
 import { ProductsService } from './products.service';
-import { SearchProductsQuery } from './dto/searchProductsQuery';
-import { LoadMorePagination } from './dto/loadMorePaginationQuery';
-import { string } from 'joi';
 
 @ApiTags('Products')
 @Controller('products')
