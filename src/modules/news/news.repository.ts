@@ -1,321 +1,260 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Inject, forwardRef } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
-import DatabaseService from '../../database/database.service';
 import { FilesService } from '../files/files.service';
-import { PoolClient } from 'pg';
 import { NewsDto } from './dto/news.dto';
+import { News } from './entities/news.entity';
+import { NewsImage } from './entities/news-image.entity';
 
 @Injectable()
-class NewsRepository {
+export class NewsRepository {
   constructor(
-    private readonly databaseService: DatabaseService,
+    @InjectRepository(News)
+    private readonly newsRepository: Repository<News>,
+    @InjectRepository(NewsImage)
+    private readonly newsImageRepository: Repository<NewsImage>,
+    private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
+    @Inject(forwardRef(() => FilesService))
     private readonly filesService: FilesService,
   ) {}
 
-  async get({
-    orderBy = 'createDate',
-    sort = 'DESC',
-    page = 1,
-    limit = 12,
-  }: {
-    orderBy?: string;
-    sort?: 'ASC' | 'DESC';
-    page?: number;
-    limit?: number;
-  }) {
-    const offset = (page - 1) * limit;
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const allowedOrderFields = ['createDate', 'id'];
-    const safeOrderBy = allowedOrderFields.includes(orderBy)
-      ? orderBy
-      : 'createDate';
-
-    const sqlQuery = `
-WITH selected_news AS (
-  SELECT 
-    news.*,
-    (
-      SELECT ARRAY(
-        SELECT CONCAT('${domain}/', url)
-        FROM news_images
-        WHERE "newsId" = news.id
-        ORDER BY position
-      )
-    ) AS images
-  FROM news
-  ORDER BY "${safeOrderBy}" ${sort}
-  OFFSET ${offset}
-  LIMIT ${limit}
-),
-total_count AS (SELECT COUNT(*) FROM news)
-SELECT *, (SELECT COUNT(*) FROM total_count) AS total
-FROM selected_news;
-`;
-
-    const result = await this.databaseService.runQuery(sqlQuery);
-
-    return {
-      items: result.rows,
-      totalCount: Number(result.rows[0]?.total) || 0,
-      hasNext: result.rows.length >= limit,
-    };
+  /**
+   * Find all news (basic)
+   */
+  async findAll(): Promise<News[]> {
+    return this.newsRepository.find({
+      relations: ['images'],
+      order: {
+        createDate: 'DESC',
+        images: {
+          position: 'ASC',
+        },
+      },
+    });
   }
 
-  async getBySlug(slug: string) {
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const sqlQuery = `
-    SELECT 
-      p.*,
-      (
-        SELECT ARRAY(
-          SELECT CONCAT('${domain}/', url) 
-          FROM news_images 
-          WHERE "newsId" = p.id
-          ORDER BY position
-        )
-      ) AS images
-    FROM news p
-    WHERE p.slug = $1
-    LIMIT 1;
-  `;
-
-    const result = await this.databaseService.runQuery(sqlQuery, [slug]);
-
-    if (!result.rows.length) {
-      throw new NotFoundException('Акция не найдена');
-    }
-
-    return result.rows[0];
+  /**
+   * Find news by ID
+   */
+  async findById(id: number): Promise<News | null> {
+    return this.newsRepository.findOne({
+      where: { id },
+      relations: ['images'],
+      order: {
+        images: {
+          position: 'ASC',
+        },
+      },
+    });
   }
 
-  async create(newsData: NewsDto) {
+  /**
+   * Find news by slug
+   */
+  async findBySlug(slug: string): Promise<News | null> {
+    return this.newsRepository.findOne({
+      where: { slug },
+      relations: ['images'],
+      order: {
+        images: {
+          position: 'ASC',
+        },
+      },
+    });
+  }
+
+  /**
+   * Create news with images
+   */
+  async create(newsData: NewsDto): Promise<News> {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-    const client = await this.databaseService.getPoolClient();
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      await client.query('BEGIN');
+      // Create news entity
+      const news = this.newsRepository.create({
+        title: newsData.title,
+        description: newsData.description,
+        createDate: new Date(newsData.createDate),
+        withCatalogButton: newsData.withCatalogButton,
+        slug: newsData.slug,
+        shortDescription: newsData.shortDescription,
+      });
 
-      const insertPromoQuery = `
-  INSERT INTO news (
-    title, description, "createDate", "withCatalogButton", slug, "shortDescription"
-  ) VALUES ($1, $2, $3, $4, $5, $6)
-  RETURNING id;
-`;
+      const savedNews = await queryRunner.manager.save(news);
 
-      const newsResult = await client.query(insertPromoQuery, [
-        newsData.title,
-        newsData.description,
-        newsData.createDate,
-        newsData.withCatalogButton,
-        newsData.slug,
-        newsData.shortDescription,
-      ]);
-
-      const newsId = newsResult.rows[0].id;
-
+      // Add images if provided
       if (newsData.images && newsData.images.length > 0) {
-        const imageUrls = newsData.images.map((image) =>
-          image.replace(`${domain}/`, ''),
-        );
-        const insertImagesQuery = `
-        INSERT INTO news_images ("newsId", url)
-        VALUES ($1, $2)
-      `;
+        const newsImages = newsData.images.map((image, index) => {
+          const cleanUrl = image.replace(`${domain}/`, '');
+          return this.newsImageRepository.create({
+            url: cleanUrl,
+            position: index + 1,
+            newsId: savedNews.id,
+          });
+        });
 
-        for (const url of imageUrls) {
-          await client.query(insertImagesQuery, [newsId, url]);
-        }
+        await queryRunner.manager.save(newsImages);
+        savedNews.images = newsImages;
       }
 
-      await client.query('COMMIT');
-      return { success: true, id: newsId };
+      await queryRunner.commitTransaction();
+      return savedNews;
     } catch (error) {
-      await client.query('ROLLBACK');
-      throw new Error('Ошибка при создании акции');
+      await queryRunner.rollbackTransaction();
+      throw error;
     } finally {
-      client.release();
+      await queryRunner.release();
     }
   }
 
-  async update(id: number, updateData: NewsDto) {
-    const client = await this.databaseService.getPoolClient();
+  /**
+   * Update news with images
+   */
+  async update(id: number, updateData: NewsDto): Promise<News | null> {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      await client.query('BEGIN');
+      // Check if news exists
+      const news = await queryRunner.manager.findOne(News, {
+        where: { id },
+        relations: ['images'],
+      });
 
-      const {
-        rows: [news],
-      } = await client.query<{ id: number }>(
-        `SELECT id FROM news WHERE id = $1 FOR UPDATE`,
-        [id],
-      );
-      if (!news) throw new NotFoundException('Новость не найдена');
+      if (!news) {
+        return null;
+      }
 
-      // 3. Обновляем основные поля
-      await client.query(
-        `UPDATE news SET
-    title = COALESCE($1, title),
-    description = COALESCE($2, description),
-    "createDate" = COALESCE($3, "createDate"),
-    "withCatalogButton" = COALESCE($4, "withCatalogButton"),
-    slug = COALESCE($5, slug),
-    "shortDescription" = COALESCE($6, "shortDescription")
-  WHERE id = $7`,
-        [
-          updateData.title,
-          updateData.description,
-          updateData.createDate,
-          updateData.withCatalogButton,
-          updateData.slug,
-          updateData.shortDescription,
-          id,
-        ],
-      );
+      // Update news fields
+      if (updateData.title !== undefined) news.title = updateData.title;
+      if (updateData.description !== undefined)
+        news.description = updateData.description;
+      if (updateData.createDate !== undefined)
+        news.createDate = new Date(updateData.createDate);
+      if (updateData.withCatalogButton !== undefined)
+        news.withCatalogButton = updateData.withCatalogButton;
+      if (updateData.slug !== undefined) news.slug = updateData.slug;
+      if (updateData.shortDescription !== undefined)
+        news.shortDescription = updateData.shortDescription;
 
+      await queryRunner.manager.save(news);
+
+      // Handle images update
       if (updateData.images !== undefined) {
-        const { rows: currentImages } = await client.query<{ url: string }>(
-          `SELECT url FROM news_images WHERE "newsId" = $1`,
-          [id],
-        );
-
+        const currentImages = news.images || [];
         const currentUrls = currentImages.map((img) => img.url);
 
         const targetImages =
-          updateData.images === null ? currentUrls : updateData.images || [];
+          updateData.images === null ? [] : updateData.images || [];
 
-        const cleanCurrent = currentUrls.map((url) =>
-          url.replace(`${domain}/`, ''),
-        );
         const cleanTarget = targetImages.map((url) =>
           url.replace(`${domain}/`, ''),
         );
 
-        const toAdd = cleanTarget.filter((url) => !cleanCurrent.includes(url));
-        const toRemove = cleanCurrent.filter(
+        const toAdd = cleanTarget.filter((url) => !currentUrls.includes(url));
+        const toRemove = currentUrls.filter(
           (url) => !cleanTarget.includes(url),
         );
 
-        // Удаляем старые
+        // Remove old images
         if (toRemove.length > 0) {
-          await client.query(
-            `DELETE FROM news_images 
-           WHERE "newsId" = $1 AND url = ANY($2)`,
-            [id, toRemove],
-          );
+          await queryRunner.manager
+            .createQueryBuilder()
+            .delete()
+            .from(NewsImage)
+            .where('newsId = :id', { id })
+            .andWhere('url IN (:...urls)', { urls: toRemove })
+            .execute();
         }
 
+        // Add new images
         if (toAdd.length > 0) {
-          const values = toAdd
-            .map((url, index) => `(${id}, '${url}', ${index + 1})`)
-            .join(',');
-
-          await client.query(
-            `INSERT INTO news_images ("newsId", url, position)
-           VALUES ${values}`,
+          const newImages = toAdd.map((url, index) =>
+            this.newsImageRepository.create({
+              url,
+              position: currentImages.length + index + 1,
+              newsId: id,
+            }),
           );
+          await queryRunner.manager.save(newImages);
         }
 
-        // Обновляем позиции
-        await Promise.all(
-          cleanTarget.map((url, index) =>
-            client.query(
-              `UPDATE news_images SET position = $1
-             WHERE "newsId" = $2 AND url = $3`,
-              [index + 1, id, url],
-            ),
-          ),
-        );
+        // Update positions
+        const allImages = await queryRunner.manager.find(NewsImage, {
+          where: { newsId: id },
+        });
+
+        for (let i = 0; i < cleanTarget.length; i++) {
+          const image = allImages.find((img) => img.url === cleanTarget[i]);
+          if (image) {
+            image.position = i + 1;
+            await queryRunner.manager.save(image);
+          }
+        }
+
+        news.images = await queryRunner.manager.find(NewsImage, {
+          where: { newsId: id },
+          order: { position: 'ASC' },
+        });
       }
 
-      await client.query('COMMIT');
-      return { success: true };
+      await queryRunner.commitTransaction();
+      return news;
     } catch (error) {
-      await client.query('ROLLBACK');
-      throw new Error('Ошибка при обновлении новости');
-    } finally {
-      client.release();
-    }
-  }
-
-  async delete(id: number) {
-    const client = await this.databaseService.getPoolClient();
-
-    try {
-      const currentImagesResponse = await client.query(
-        `SELECT url FROM news_images WHERE "newsId" = $1`,
-        [id],
-      );
-      const currentImages = currentImagesResponse.rows.map((row) => row.url);
-
-      for (const imageUrl of currentImages) {
-        const fileKey = imageUrl.split('/').pop();
-        await this.filesService.deleteFile(fileKey);
-      }
-
-      await this.removeImagesFromPromo(client, id);
-
-      const databaseResponse = await client.query(
-        `DELETE FROM news WHERE id = $1`,
-        [id],
-      );
-
-      if (databaseResponse.rowCount === 0) {
-        throw new NotFoundException();
-      }
-    } catch (error) {
+      await queryRunner.rollbackTransaction();
       throw error;
     } finally {
-      client.release();
+      await queryRunner.release();
     }
   }
 
-  private async removeImagesFromPromo(client: PoolClient, newsId: number) {
-    return client.query(
-      `
-          DELETE FROM news_images WHERE "newsId" = $1
-            `,
-      [newsId],
-    );
-  }
+  /**
+   * Delete news with images
+   */
+  async delete(id: number): Promise<boolean> {
+    const queryRunner = this.dataSource.createQueryRunner();
 
-  private async addImagesToPromo(
-    client: PoolClient,
-    newsId: number,
-    images: string[] | null,
-  ) {
-    if (!images || images.length === 0) {
-      return;
-    }
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+    try {
+      // Get news with images
+      const news = await queryRunner.manager.findOne(News, {
+        where: { id },
+        relations: ['images'],
+      });
 
-    const { rows: existingImages } = await client.query(
-      `SELECT url FROM news_images WHERE "newsId" = $1`,
-      [newsId],
-    );
-
-    const existingUrls = new Set(
-      existingImages.map((img: { url: any }) => img.url),
-    );
-
-    let position = 1;
-    for (let image of images) {
-      if (image.startsWith(domain)) {
-        image = image.replace(`${domain}/`, '');
+      if (!news) {
+        return false;
       }
 
-      // Добавляем картинку, только если её нет в БД
-      if (!existingUrls.has(image)) {
-        await client.query(
-          `INSERT INTO news_images(url, position, "newsId") VALUES($1, $2, $3) RETURNING * `,
-          [image, position, newsId],
-        );
+      // Delete files from storage
+      for (const image of news.images || []) {
+        const fileKey = image.url.split('/').pop();
+        if (fileKey) {
+          await this.filesService.deleteFile(fileKey);
+        }
       }
-      position++;
+
+      // Delete news (cascade will handle images)
+      await queryRunner.manager.remove(news);
+
+      await queryRunner.commitTransaction();
+      return true;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
     }
   }
 }

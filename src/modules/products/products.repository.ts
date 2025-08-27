@@ -1,528 +1,316 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
-import { PoolClient } from 'pg';
-import DatabaseService from '../../database/database.service';
-import { ProductDto } from './dto/product.dto';
-import ProductWithDetails from './productWithDetails.model';
 import { FilesService } from '../files/files.service';
+import { ProductDto } from './dto/product.dto';
+import { Product } from './entities/product.entity';
+import { ProductImage } from './entities/product-image.entity';
 
 @Injectable()
-class ProductsRepository {
+export class ProductsRepository {
   constructor(
-    private readonly databaseService: DatabaseService,
+    @InjectRepository(Product)
+    private readonly productRepository: Repository<Product>,
+    @InjectRepository(ProductImage)
+    private readonly productImageRepository: Repository<ProductImage>,
+    private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
     private readonly filesService: FilesService,
   ) {}
 
-  async get(
-    categoryId: number,
-    subCategoryIds: string[],
-    priceMin: number | null,
-    priceMax: number | null,
-    orderBy: string,
-    sort: string,
-    next: number | null = 1,
-  ) {
-    const limit = 12;
-    const page = (next - 1) * limit;
-
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const whereSql = [];
-
-    if (priceMin & priceMax) {
-      whereSql.push(`price BETWEEN ${priceMin} AND ${priceMax}`);
-    } else if (priceMin) {
-      whereSql.push(`price >= ${priceMin}`);
-    } else if (priceMax) {
-      whereSql.push(`price <= ${priceMax}`);
-    }
-
-    if (categoryId) {
-      whereSql.push(`"categoryId" = ${categoryId}`);
-    }
-
-    if (subCategoryIds?.length) {
-      const slugList = subCategoryIds.map((slug) => `'${slug}'`).join(',');
-      whereSql.push(`
-    "subCategoryId" IN (
-      SELECT id
-      FROM sub_categories
-      WHERE slug IN (${slugList})
-    )
-  `);
-    }
-
-    let whereSqlQuery = ``;
-
-    if (whereSql.length > 0) {
-      whereSqlQuery = 'WHERE ' + whereSql.join(' AND ');
-    }
-
-    const sqlQuery = `--sql 
-        WITH selected_products
-        AS (
-            SELECT *
-                ,(
-                    SELECT json_build_object('id', brand.id, 'title', brand.title)
-                    FROM (
-                        SELECT *
-                        FROM brands
-                        WHERE brands.id = products."brandId"
-                        ) brand
-                    ) AS "brand"
-                ,(
-                    SELECT json_build_object('id', category.id, 'title', category.title, 'image', CONCAT('${domain}/', category.image))
-                    FROM (
-                        SELECT *
-                        FROM categories
-                        WHERE categories.id = products."categoryId"
-                        ) category
-                    ) AS "category"
-                , (
-                    SELECT json_build_object('id', "subCategory".id, 'title', "subCategory".title, 'image', CONCAT('${domain}/', "subCategory".image))
-                    FROM (
-                        SELECT *
-                        FROM sub_categories
-                        WHERE sub_categories.id = products."subCategoryId"
-                        ) "subCategory"
-                    ) AS "subCategory"
-                , (
-                    SELECT ARRAY
-                    (
-                        SELECT CONCAT('${domain}/', url) AS "url"
-                        FROM product_images
-                        WHERE product_images."productId" = products.id
-                        ORDER BY position
-                        )
-                    ) AS images   
-            FROM products
-            ${whereSqlQuery}
-            ORDER BY ${orderBy} ${sort}
-            OFFSET ${page} ROWS
-            FETCH NEXT ${limit} ROWS ONLY 
-            ),
-            total_products_count_response 
-            AS (
-                SELECT COUNT(*)::INT AS total_products_count
-                FROM products
-                ${whereSqlQuery}
-            )
-        SELECT *
-        FROM selected_products, total_products_count_response;
-        `;
-
-    const databaseResponse = await this.databaseService.runQuery(sqlQuery);
-
-    const items = databaseResponse.rows.map(
-      (databaseRow) => new ProductWithDetails({ ...databaseRow }),
-    );
-    const count = databaseResponse.rows[0]?.total_products_count || 0;
-
-    const hasNextPage = count - (page + limit) > 0;
-
-    return {
-      items,
-      totalCount: count,
-      next: hasNextPage ? next + 1 : null,
-    };
+  /**
+   * Find all products
+   */
+  async findAll(): Promise<Product[]> {
+    return this.productRepository.find({
+      relations: ['brand', 'category', 'subCategory', 'images'],
+      order: {
+        createdAt: 'DESC',
+        images: {
+          position: 'ASC',
+        },
+      },
+    });
   }
 
-  async getWithDetailsSlug(productSlug: string) {
-    const client = await this.databaseService.getPoolClient();
+  /**
+   * Find product by ID
+   */
+  async findById(id: number): Promise<Product | null> {
+    return this.productRepository.findOne({
+      where: { id },
+      relations: ['brand', 'category', 'subCategory', 'images'],
+      order: {
+        images: {
+          position: 'ASC',
+        },
+      },
+    });
+  }
+
+  /**
+   * Find product by slug
+   */
+  async findBySlug(slug: string): Promise<Product | null> {
+    return this.productRepository.findOne({
+      where: { slug },
+      relations: ['brand', 'category', 'subCategory', 'images'],
+      order: {
+        images: {
+          position: 'ASC',
+        },
+      },
+    });
+  }
+
+  /**
+   * Create a new product
+   */
+  async create(productData: ProductDto): Promise<Product> {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      const productResponse = await client.query(
-        `SELECT *
-            , (
-                SELECT json_build_object('id', brand.id, 'title', brand.title)
-                FROM(
-                    SELECT *
-                    FROM brands
-                    WHERE brands.id = products."brandId"
-                ) brand
-        ) AS "brand"
-            , (
-                SELECT json_build_object('id', category.id, 'title', category.title, 'image', CONCAT('${domain}/', category.image))
-        FROM(
-            SELECT *
-            FROM categories
-                    WHERE categories.id = products."categoryId"
-        ) category
-                ) AS "category"
-            , (
-                SELECT json_build_object('id', "subCategory".id, 'title', "subCategory".title, 'image', CONCAT('${domain}/', "subCategory".image))
-        FROM(
-            SELECT *
-            FROM sub_categories
-                    WHERE sub_categories.id = products."subCategoryId"
-        ) "subCategory"
-                ) AS "subCategory"
-            , (
-                SELECT ARRAY
-                    (
-                        SELECT CONCAT('${domain}/', url) AS "url"
-                    FROM product_images
-                    WHERE product_images."productId" = products.id
-                    ORDER BY position
-                    )
-                ) AS images 
-                FROM products
-            WHERE products.slug = $1`,
-        [productSlug],
-      );
-      const productEntity = productResponse.rows[0];
+      // Prepare product entity
+      const product = this.productRepository.create({
+        title: productData.title,
+        description: productData.description || '',
+        characteristics: productData.characteristics || '',
+        points: productData.points || '',
+        price: productData.price,
+        slug: productData.slug,
+        isActive: true, // Default to active for new products
+        brandId: productData.brandId,
+        categoryId: productData.categoryId,
+        subCategoryId: productData.subCategoryId,
+      });
 
-      if (!productEntity) {
-        throw new NotFoundException();
+      const savedProduct = await queryRunner.manager.save(product);
+
+      // Handle images if provided
+      if (productData.images && productData.images.length > 0) {
+        const productImages = productData.images.map((imageUrl, index) => {
+          const cleanUrl = imageUrl.replace(`${domain}/`, '');
+          return this.productImageRepository.create({
+            url: cleanUrl,
+            position: index + 1,
+            productId: savedProduct.id,
+          });
+        });
+
+        await queryRunner.manager.save(productImages);
+        savedProduct.images = productImages;
       }
 
-      return new ProductWithDetails({ ...productEntity });
+      await queryRunner.commitTransaction();
+      return savedProduct;
     } catch (error) {
+      await queryRunner.rollbackTransaction();
       throw error;
     } finally {
-      client.release();
+      await queryRunner.release();
     }
   }
 
-  async getWithDetails(productId: number) {
-    const client = await this.databaseService.getPoolClient();
+  /**
+   * Update a product
+   */
+  async update(id: number, updateData: ProductDto): Promise<Product | null> {
     const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      const productResponse = await client.query(
-        `SELECT *
-            , (
-                SELECT json_build_object('id', brand.id, 'title', brand.title)
-                FROM(
-                    SELECT *
-                    FROM brands
-                    WHERE brands.id = products."brandId"
-                ) brand
-        ) AS "brand"
-            , (
-                SELECT json_build_object('id', category.id, 'title', category.title, 'image', CONCAT('${domain}/', category.image))
-        FROM(
-            SELECT *
-            FROM categories
-                    WHERE categories.id = products."categoryId"
-        ) category
-                ) AS "category"
-            , (
-                SELECT json_build_object('id', "subCategory".id, 'title', "subCategory".title, 'image', CONCAT('${domain}/', "subCategory".image))
-        FROM(
-            SELECT *
-            FROM sub_categories
-                    WHERE sub_categories.id = products."subCategoryId"
-        ) "subCategory"
-                ) AS "subCategory"
-            , (
-                SELECT ARRAY
-                    (
-                        SELECT CONCAT('${domain}/', url) AS "url"
-                    FROM product_images
-                    WHERE product_images."productId" = products.id
-                    ORDER BY position
-                    )
-                ) AS images 
-                FROM products
-            WHERE products.id = $1`,
-        [productId],
-      );
-      const productEntity = productResponse.rows[0];
+      // Find existing product
+      const product = await queryRunner.manager.findOne(Product, {
+        where: { id },
+        relations: ['images'],
+      });
 
-      if (!productEntity) {
-        throw new NotFoundException();
+      if (!product) {
+        return null;
       }
 
-      return new ProductWithDetails({ ...productEntity });
-    } catch (error) {
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
+      // Update product fields
+      if (updateData.title !== undefined) product.title = updateData.title;
+      if (updateData.description !== undefined)
+        product.description = updateData.description;
+      if (updateData.characteristics !== undefined)
+        product.characteristics = updateData.characteristics;
+      if (updateData.points !== undefined) product.points = updateData.points;
+      if (updateData.price !== undefined) product.price = updateData.price;
+      if (updateData.slug !== undefined) product.slug = updateData.slug;
+      // isActive is not part of DTO, it's controlled separately via updateStatus method
+      if (updateData.brandId !== undefined)
+        product.brandId = updateData.brandId;
+      if (updateData.categoryId !== undefined)
+        product.categoryId = updateData.categoryId;
+      if (updateData.subCategoryId !== undefined)
+        product.subCategoryId = updateData.subCategoryId;
 
-  async create(productData: ProductDto) {
-    const client = await this.databaseService.getPoolClient();
-    try {
-      await client.query('BEGIN;');
+      await queryRunner.manager.save(product);
 
-      console.log(
-        productData.title,
-        productData.description,
-        productData.slug,
-        productData.characteristics,
-        productData.points,
-        productData.price,
-        productData.brandId,
-        productData.categoryId,
-        productData.subCategoryId,
-        productData.shortDescription,
-        productData.delivery,
-        productData.payment,
-      );
+      // Handle images update
+      if (updateData.images !== undefined) {
+        const currentImages = product.images || [];
+        const currentUrls = currentImages.map((img) => img.url);
 
-      // TODO: Do validation if brandId, categoryId, subCategoryId  does no exist
-
-      const productResponse = await client.query(
-        `INSERT INTO products(title, description, slug, characteristics, points, price, "brandId", "categoryId", "subCategoryId", "short_description") 
-   VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
-        [
-          productData.title,
-          productData.description,
-          productData.slug,
-          productData.characteristics,
-          productData.points,
-          productData.price,
-          productData.brandId,
-          productData.categoryId,
-          productData.subCategoryId,
-          productData.shortDescription,
-        ],
-      );
-
-      const productEntity = productResponse.rows[0];
-
-      await this.addImagesToProduct(
-        client,
-        productEntity.id,
-        productData.images,
-      );
-
-      await client.query(`COMMIT; `);
-      return this.getWithDetails(productEntity.id);
-    } catch (error) {
-      await client.query('ROLLBACK;');
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
-
-  private async removeImagesFromProduct(client: PoolClient, productId: number) {
-    return client.query(
-      `
-          DELETE FROM product_images WHERE "productId" = $1
-            `,
-      [productId],
-    );
-  }
-
-  private async addImagesToProduct(
-    client: PoolClient,
-    productId: number,
-    images: string[] | null,
-  ) {
-    if (!images || images.length === 0) {
-      return;
-    }
-
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const { rows: existingImages } = await client.query(
-      `SELECT url FROM product_images WHERE "productId" = $1`,
-      [productId],
-    );
-
-    const existingUrls = new Set(existingImages.map((img) => img.url));
-
-    let position = 1;
-    for (let image of images) {
-      if (image.startsWith(domain)) {
-        image = image.replace(`${domain}/`, '');
-      }
-
-      // Добавляем картинку, только если её нет в БД
-      if (!existingUrls.has(image)) {
-        await client.query(
-          `INSERT INTO product_images(url, position, "productId") VALUES($1, $2, $3) RETURNING * `,
-          [image, position, productId],
-        );
-      }
-      position++;
-    }
-  }
-
-  private async getImageUrlsRelatedToProduct(
-    client: PoolClient,
-    productId: number,
-  ): Promise<string[]> {
-    const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
-
-    const imagesUrlResponse = await client.query(
-      `SELECT CASE 
-        WHEN url LIKE 'http%' THEN url 
-        ELSE CONCAT(CAST($2 AS TEXT), '/', url) 
-      END AS url
-     FROM product_images
-     WHERE "productId" = $1
-     ORDER BY position`,
-      [productId, domain],
-    );
-    return imagesUrlResponse.rows.map((row) => row.url);
-  }
-
-  // private async updateImages(
-  //   client: PoolClient,
-  //   productId: number,
-  //   newImages: string[],
-  // ) {
-  //   if (newImages.length === 0) {
-  //     return;
-  //   }
-  //
-  //   await this.removeImagesFromProduct(client, productId);
-  //   await this.addImagesToProduct(client, productId, newImages);
-  //   return await this.getImageUrlsRelatedToProduct(client, productId);
-  // }
-
-  async update(id: number, productData: ProductDto) {
-    const client = await this.databaseService.getPoolClient();
-
-    try {
-      await client.query('BEGIN;');
-
-      const currentImagesResponse = await client.query(
-        `SELECT url FROM product_images WHERE "productId" = $1`,
-        [id],
-      );
-      const currentImages = currentImagesResponse.rows.map((row) => row.url);
-      const domain = this.configService.get<string>('SELECTEL_DOMAIN_IMAGE');
-
-      if (productData.images === null) {
-        console.log('Изображения не изменились, оставляем старые.');
-        productData.images = currentImages; // Если изображения не переданы, оставляем старые
-      } else {
-        const oldImagesSet = new Set(
-          currentImages.map((img) => img.replace(`${domain}/`, '')),
-        );
-        const newImagesSet = new Set(
-          productData.images.map((img) => img.replace(`${domain}/`, '')),
+        const targetImages =
+          updateData.images === null ? [] : updateData.images || [];
+        const cleanTarget = targetImages.map((url) =>
+          url.replace(`${domain}/`, ''),
         );
 
-        console.log('Текущие изображения:', [...oldImagesSet]);
-        console.log('Новые изображения:', [...newImagesSet]);
-
-        // 1️⃣ Определяем, какие картинки нужно добавить (которых нет в старом списке)
-        const imagesToAdd = [...newImagesSet].filter(
-          (img) => !oldImagesSet.has(img),
+        // Find images to add and remove
+        const toAdd = cleanTarget.filter((url) => !currentUrls.includes(url));
+        const toRemove = currentUrls.filter(
+          (url) => !cleanTarget.includes(url),
         );
 
-        // 2️⃣ Определяем, какие картинки нужно удалить (которые были, но пропали)
-        const imagesToDelete = [...oldImagesSet].filter(
-          (img) => !newImagesSet.has(img),
-        );
+        // Remove old images
+        if (toRemove.length > 0) {
+          // Delete from database
+          await queryRunner.manager
+            .createQueryBuilder()
+            .delete()
+            .from(ProductImage)
+            .where('productId = :id', { id })
+            .andWhere('url IN (:...urls)', { urls: toRemove })
+            .execute();
 
-        if (imagesToAdd.length > 0) {
-          console.log('Добавляем новые изображения:', imagesToAdd);
-          await this.addImagesToProduct(client, id, imagesToAdd);
-        }
-
-        if (imagesToDelete.length > 0) {
-          console.log('Удаляем изображения:', imagesToDelete);
-          for (const imageUrl of imagesToDelete) {
-            const fileKey = imageUrl.split('/').pop();
-            await this.filesService.deleteFile(fileKey);
-            await client.query(
-              `DELETE FROM product_images WHERE "productId" = $1 AND url = $2`,
-              [id, imageUrl],
-            );
+          // Delete files from storage
+          for (const url of toRemove) {
+            const fileKey = url.split('/').pop();
+            if (fileKey) {
+              await this.filesService.deleteFile(fileKey);
+            }
           }
         }
 
-        // 3️⃣ Обновляем порядок изображений в БД
-        await Promise.all(
-          productData.images.map((img, index) => {
-            return client.query(
-              `UPDATE product_images 
-             SET position = $1 
-             WHERE "productId" = $2 AND url = $3`,
-              [index, id, img.replace(`${domain}/`, '')],
-            );
-          }),
-        );
+        // Add new images
+        if (toAdd.length > 0) {
+          const newImages = toAdd.map((url, index) =>
+            this.productImageRepository.create({
+              url,
+              position: currentImages.length + index + 1,
+              productId: id,
+            }),
+          );
+          await queryRunner.manager.save(newImages);
+        }
+
+        // Update positions
+        const allImages = await queryRunner.manager.find(ProductImage, {
+          where: { productId: id },
+        });
+
+        for (let i = 0; i < cleanTarget.length; i++) {
+          const image = allImages.find((img) => img.url === cleanTarget[i]);
+          if (image) {
+            image.position = i + 1;
+            await queryRunner.manager.save(image);
+          }
+        }
+
+        // Reload images
+        product.images = await queryRunner.manager.find(ProductImage, {
+          where: { productId: id },
+          order: { position: 'ASC' },
+        });
       }
 
-      const productResponse = await client.query(
-        `UPDATE products SET 
-        title = $2,
-        description = $3,
-        characteristics = $4,
-        points = $5,
-        price = $6,
-        "brandId" = $7,
-        "categoryId" = $8,
-        "subCategoryId" = $9,
-        "short_description" = $10,
-        slug = $11,
-        delivery = $12,
-        payment = $13
-      WHERE id = $1 
-      RETURNING *`,
-        [
-          id,
-          productData.title,
-          productData.description,
-          productData.characteristics,
-          productData.points,
-          productData.price,
-          productData.brandId,
-          productData.categoryId,
-          productData.subCategoryId,
-          productData.shortDescription,
-          productData.slug,
-          productData.delivery,
-          productData.payment,
-        ],
-      );
+      await queryRunner.commitTransaction();
 
-      const productEntity = productResponse.rows[0];
-      if (!productEntity) {
-        throw new NotFoundException();
-      }
-
-      await client.query(`COMMIT;`);
-      return this.getWithDetails(productEntity.id);
+      // Return with all relations
+      return this.findById(id);
     } catch (error) {
-      await client.query('ROLLBACK;');
+      await queryRunner.rollbackTransaction();
       throw error;
     } finally {
-      client.release();
+      await queryRunner.release();
     }
   }
 
-  async delete(id: number) {
-    const client = await this.databaseService.getPoolClient();
+  /**
+   * Delete a product
+   */
+  async delete(id: number): Promise<boolean> {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      const currentImagesResponse = await client.query(
-        `SELECT url FROM product_images WHERE "productId" = $1`,
-        [id],
-      );
-      const currentImages = currentImagesResponse.rows.map((row) => row.url);
+      // Find product with images
+      const product = await queryRunner.manager.findOne(Product, {
+        where: { id },
+        relations: ['images'],
+      });
 
-      for (const imageUrl of currentImages) {
-        const fileKey = imageUrl.split('/').pop();
-        await this.filesService.deleteFile(fileKey);
+      if (!product) {
+        return false;
       }
 
-      await this.removeImagesFromProduct(client, id);
-
-      const databaseResponse = await client.query(
-        `DELETE FROM products WHERE id = $1`,
-        [id],
-      );
-
-      if (databaseResponse.rowCount === 0) {
-        throw new NotFoundException();
+      // Delete image files from storage
+      if (product.images) {
+        for (const image of product.images) {
+          const fileKey = image.url.split('/').pop();
+          if (fileKey) {
+            await this.filesService.deleteFile(fileKey);
+          }
+        }
       }
+
+      // Delete product (cascade will handle images)
+      await queryRunner.manager.remove(product);
+
+      await queryRunner.commitTransaction();
+      return true;
     } catch (error) {
+      await queryRunner.rollbackTransaction();
       throw error;
     } finally {
-      client.release();
+      await queryRunner.release();
     }
+  }
+
+  /**
+   * Update product status
+   */
+  async updateStatus(id: number, isActive: boolean): Promise<boolean> {
+    const result = await this.productRepository.update(id, { isActive });
+    return result.affected > 0;
+  }
+
+  /**
+   * Bulk update products
+   */
+  async bulkUpdate(
+    ids: number[],
+    updateData: Partial<Product>,
+  ): Promise<number> {
+    const result = await this.productRepository
+      .createQueryBuilder()
+      .update(Product)
+      .set(updateData)
+      .whereInIds(ids)
+      .execute();
+
+    return result.affected || 0;
+  }
+
+  /**
+   * Check if product exists
+   */
+  async exists(id: number): Promise<boolean> {
+    const count = await this.productRepository.count({ where: { id } });
+    return count > 0;
   }
 }
 

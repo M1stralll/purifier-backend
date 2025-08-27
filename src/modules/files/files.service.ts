@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import path from 'path';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { v4 } from 'uuid';
 import sharp from 'sharp';
+import { NewsService } from '../news/news.service';
 
 @Injectable()
 export class FilesService {
@@ -17,7 +18,11 @@ export class FilesService {
   private bucketName: string;
   private allowedFormats: string[] = ['image/jpeg', 'image/png', 'image/bmp'];
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Inject(forwardRef(() => NewsService))
+    private readonly newsService: NewsService,
+  ) {
     this.s3Client = new S3Client({
       credentials: {
         accessKeyId: this.configService.get<string>('SELECTEL_ACCESS_KEY'),
@@ -53,6 +58,68 @@ export class FilesService {
       console.log(error);
       throw new InternalServerErrorException('Failed to upload file to S3');
     }
+  }
+
+  async uploadFiles(files: any[]): Promise<
+    Array<{
+      url: string;
+      key: string;
+      imageUrl: string;
+    }>
+  > {
+    const uploadResults = [];
+
+    for (const file of files) {
+      const result = await this.uploadFile(file);
+      uploadResults.push(result);
+    }
+
+    return uploadResults;
+  }
+
+  async uploadWithForm(
+    files: any[],
+    formData: any,
+  ): Promise<{
+    uploadedFiles: Array<{
+      url: string;
+      key: string;
+      imageUrl: string;
+    }>;
+    formData: any;
+  }> {
+    const uploadedFiles = [];
+
+    if (files && files.length > 0) {
+      for (const file of files) {
+        const result = await this.uploadFile(file);
+        uploadedFiles.push(result);
+      }
+    }
+
+    return {
+      uploadedFiles,
+      formData,
+    };
+  }
+
+  async createNewsWithImages(files: any[], formData: any): Promise<any> {
+    const uploadedFiles = [];
+
+    if (files && files.length > 0) {
+      for (const file of files) {
+        const result = await this.uploadFile(file);
+        uploadedFiles.push(result.imageUrl);
+      }
+    }
+
+    const newsData = {
+      ...formData,
+      images: uploadedFiles,
+      withCatalogButton: formData.withCatalogButton === 'true',
+    };
+
+    return this.newsService.create(newsData);
   }
 
   async deleteFile(fileKey: string) {
@@ -110,7 +177,7 @@ export class FilesService {
       const buffer = await sharp(file.buffer).webp({ quality: 70 }).toBuffer();
       file.originalname = newName;
       file.buffer = buffer;
-      file.mimetype = 'image/webmp';
+      file.mimetype = 'image/webp';
       return file;
     }
     return file;

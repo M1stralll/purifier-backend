@@ -1,13 +1,17 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { NewsDto } from './dto/news.dto';
 import NewsRepository from './news.repository';
+import { NewsQueryRepository } from './news-query.repository';
 
 @Injectable()
 export class NewsService {
-  constructor(private readonly newsRepository: NewsRepository) {}
+  constructor(
+    private readonly newsRepository: NewsRepository,
+    private readonly newsQueryRepository: NewsQueryRepository,
+  ) {}
 
   async getAll({
-    orderBy = 'createdAt',
+    orderBy = 'createDate',
     sort = 'DESC',
     page = 1,
     limit = 12,
@@ -17,7 +21,7 @@ export class NewsService {
     page?: number;
     limit?: number;
   }) {
-    const result = await this.newsRepository.get({
+    const result = await this.newsQueryRepository.findAllWithImages({
       orderBy,
       sort,
       page,
@@ -32,22 +36,53 @@ export class NewsService {
   }
 
   async getBySlug(slug: string) {
-    const promo = await this.newsRepository.getBySlug(slug);
-    if (!promo) {
-      throw new NotFoundException('news не найдена');
+    const news = await this.newsQueryRepository.findBySlugWithImages(slug);
+    if (!news) {
+      throw new NotFoundException('News not found');
     }
-    return promo;
+    return news;
   }
 
   async create(dto: NewsDto) {
-    return this.newsRepository.create(dto);
+    const news = await this.newsRepository.create(dto);
+    return { success: true, id: news.id };
   }
 
   async update(id: number, dto: NewsDto) {
-    return this.newsRepository.update(id, dto);
+    const news = await this.newsRepository.update(id, dto);
+    if (!news) {
+      throw new NotFoundException('News not found');
+    }
+    return { success: true };
   }
 
   async delete(id: number) {
-    return this.newsRepository.delete(id);
+    const deleted = await this.newsRepository.delete(id);
+    if (!deleted) {
+      throw new NotFoundException('News not found');
+    }
+  }
+
+  async searchNews(searchTerm: string) {
+    if (!searchTerm || searchTerm.trim() === '') {
+      return this.newsRepository.findAll();
+    }
+    return this.newsQueryRepository.search(searchTerm);
+  }
+
+  async getLatestNews(limit = 5) {
+    return this.newsQueryRepository.getLatestNews(limit);
+  }
+
+  async getNewsWithCatalogButton() {
+    return this.newsQueryRepository.getNewsWithCatalogButton();
+  }
+
+  async isSlugAvailable(slug: string, excludeId?: number): Promise<boolean> {
+    const exists = await this.newsQueryRepository.checkSlugExists(
+      slug,
+      excludeId,
+    );
+    return !exists;
   }
 }

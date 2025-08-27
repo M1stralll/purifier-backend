@@ -1,8 +1,8 @@
 import { Request } from 'express';
-import UserModel from '../users/user.model';
+import { User } from '../users/entities/user.entity';
 
 interface RequestWithUser extends Request {
-  user: UserModel;
+  user: User;
 }
 
 export default RequestWithUser;

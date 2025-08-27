@@ -37,16 +37,6 @@ export class AuthenticationController {
     return { token: jwt, ...user };
   }
 
-  // @UseGuards(JwtAuthGuard)
-  // @Post('logout')
-  // async logOut(@Res() response: Response) {
-  //     response.setHeader(
-  //         'Set-Cookie',
-  //         this.authenticationService.getCookieForLogOut(),
-  //     );
-  //     return response.sendStatus(200);
-  // }
-
   @UseGuards(JwtAuthGuard)
   @Get()
   authenticate(@Req() request: RequestWithUser) {

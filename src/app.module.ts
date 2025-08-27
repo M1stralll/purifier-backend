@@ -2,24 +2,25 @@ import { join } from 'path';
 import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import * as Joi from 'joi';
 
 import { MulterModule } from '@nestjs/platform-express';
-import DatabaseModule from './database/database.module';
-import { ProductsModule } from './modules/products/products.module';
+import { typeOrmConfig } from './config/typeorm.config';
 import { UsersModule } from './modules/users/users.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { FilesModule } from './modules/files/files.module';
 import { BrandsModule } from './modules/brands/brands.module';
-import { CategoriesModule } from './modules/categories/categories.module';
-import { SubCategoriesModule } from './modules/subCategories/subCategories.module';
-import { ServicesModule } from './modules/services/services.module';
+import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { PromoModule } from './modules/promotion/promo.module';
 import { CronService } from './services/cron.service';
 import { CronModule } from './services/cron.module';
 import { TelegramModule } from './services/telegram.module';
 import { TelegramService } from './services/telegram.service';
 import { NewsModule } from './modules/news/news.module';
+import { ProductsModule } from './modules/products/products.module';
+import { SubCategoriesModule } from './modules/subCategories/subCategories.module';
+import { CategoriesModule } from './modules/categories/categories.module';
 
 @Module({
   imports: [
@@ -41,20 +42,9 @@ import { NewsModule } from './modules/news/news.module';
     FilesModule,
     AuthenticationModule,
     BrandsModule,
+    MaintenanceModule,
     CategoriesModule,
-    ServicesModule,
     SubCategoriesModule,
-    DatabaseModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        host: configService.get('POSTGRES_HOST'),
-        port: configService.get('POSTGRES_PORT'),
-        user: configService.get('POSTGRES_USER'),
-        password: configService.get('POSTGRES_PASSWORD'),
-        database: configService.get('POSTGRES_DB'),
-      }),
-    }),
     ConfigModule.forRoot({
       envFilePath: '.env',
       validationSchema: Joi.object({
@@ -64,6 +54,12 @@ import { NewsModule } from './modules/news/news.module';
         POSTGRES_PASSWORD: Joi.string().required(),
         POSTGRES_DB: Joi.string().required(),
       }),
+      isGlobal: true,
+    }),
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: typeOrmConfig,
     }),
   ],
   controllers: [],

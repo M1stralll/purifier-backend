@@ -2,7 +2,7 @@ import { Strategy } from 'passport-local';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
 import { AuthenticationService } from './authentication.service';
-import UserModel from '../users/user.model';
+import { User } from '../users/entities/user.entity';
 
 @Injectable()
 export class LocalStrategy extends PassportStrategy(Strategy) {
@@ -11,7 +11,7 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
       usernameField: 'login',
     });
   }
-  async validate(login: string, password: string): Promise<UserModel> {
+  async validate(login: string, password: string): Promise<User> {
     return this.authenticationService.getAuthenticatedUser(login, password);
   }
 }

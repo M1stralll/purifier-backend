@@ -1,217 +1,166 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import DatabaseService from '../../database/database.service';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { Category } from './entities/category.entity';
+import { SubCategory } from '../subCategories/entities/subcategory.entity';
+import { Product } from '../products/entities/product.entity';
 import CategoryDto from './category.dto';
-import { CategoryWithDetails } from './categoryWithDetails.model';
 import { FilesService } from '../files/files.service';
+import { ConfigService } from '@nestjs/config';
 
+/**
+ * Simple repository for basic CRUD operations
+ */
 @Injectable()
-class CategoriesRepository {
+export class CategoriesRepository {
   constructor(
-    private readonly databaseService: DatabaseService,
+    @InjectRepository(Category)
+    private readonly categoryRepository: Repository<Category>,
+    private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
     private readonly filesService: FilesService,
   ) {}
 
-  async getAll() {
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const databaseResponse = await this.databaseService.runQuery(
-      `SELECT id,
-              title,
-              CONCAT('${domain}/', image) AS "image",
-              (
-                  SELECT json_agg(json_build_object(
-                          'id', "id",
-                          'title', "title",
-                          'description', "description",
-                          'slug', "slug",
-                          'categoryId', "categoryId",
-                          'image', CONCAT('${domain}/', sub_categories.image)
-                                  ))
-                  FROM sub_categories
-                  WHERE sub_categories."categoryId" = categories.id
-              ) as "subCategories",
-              (
-                  SELECT COUNT(*)
-                  FROM products
-                  WHERE products."categoryId" = categories.id
-              ) AS "totalProductsCount",
-              slug
-       FROM categories`,
-    );
-
-    return databaseResponse.rows.map(
-      (databaseRow) => new CategoryWithDetails(databaseRow),
-    );
+  /**
+   * Find all categories
+   */
+  async findAll(): Promise<Category[]> {
+    return this.categoryRepository.find({
+      order: {
+        title: 'ASC',
+      },
+    });
   }
 
-  async getBySlug(slug: string) {
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const categoryResponse = await this.databaseService.runQuery(
-      `SELECT id,
-              title,
-              slug,
-              CONCAT('${domain}/', image) AS "image",
-              (
-                  SELECT json_agg(json_build_object(
-                          'id', "id",
-                          'title', "title",
-                          'slug', "slug",
-                          'description', "description",
-                          'categoryId', "categoryId",
-                          'image', CONCAT('${domain}/', sub_categories.image)
-                                  ))
-                  FROM sub_categories
-                  WHERE sub_categories."categoryId" = categories.id
-              ) as "subCategories"
-       FROM categories
-       WHERE categories.slug = $1`,
-      [slug],
-    );
-    const categoryEntity = categoryResponse.rows[0];
-
-    if (!categoryEntity) {
-      throw new NotFoundException();
-    }
-
-    return new CategoryWithDetails({ ...categoryEntity });
+  /**
+   * Find category by ID
+   */
+  async findById(id: number): Promise<Category | null> {
+    return this.categoryRepository.findOne({ where: { id } });
   }
 
-  async getById(id: number) {
-    const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
-
-    const categoryResponse = await this.databaseService.runQuery(
-      `SELECT id,
-              title,
-              slug,
-              CONCAT('${domain}/', image) AS "image",
-              (
-                  SELECT json_agg(json_build_object(
-                          'id', "id",
-                          'title', "title",
-                          'slug', "slug",
-                          'description', "description",
-                          'categoryId', "categoryId",
-                          'image', CONCAT('${domain}/', sub_categories.image)
-                                  ))
-                  FROM sub_categories
-                  WHERE sub_categories."categoryId" = categories.id
-              ) as "subCategories"
-       FROM categories
-       WHERE categories.id = $1`,
-      [id],
-    );
-    const categoryEntity = categoryResponse.rows[0];
-
-    if (!categoryEntity) {
-      throw new NotFoundException();
-    }
-
-    return new CategoryWithDetails({ ...categoryEntity });
+  /**
+   * Find category by slug
+   */
+  async findBySlug(slug: string): Promise<Category | null> {
+    return this.categoryRepository.findOne({ where: { slug } });
   }
 
-  async create(categoryData: CategoryDto) {
-    const client = await this.databaseService.getPoolClient();
-    try {
-      await client.query('BEGIN;');
-      const categoryResponse = await client.query(
-        `INSERT INTO categories (title,
-                                 image,
-                                 slug)
-         VALUES ($1,
-                 $2,
-                 $3) RETURNING *`,
-        [categoryData.title, categoryData.image, categoryData.slug],
-      );
-
-      const categoryEntity = categoryResponse.rows[0];
-
-      await client.query('COMMIT;');
-      return this.getById(categoryEntity.id);
-    } catch (error) {
-      await client.query('ROLLBACK;');
-      throw error;
-    } finally {
-      client.release();
-    }
+  /**
+   * Find category by title
+   */
+  async findByTitle(title: string): Promise<Category | null> {
+    return this.categoryRepository.findOne({ where: { title } });
   }
 
-  async update(id: number, categoryData: CategoryDto) {
-    const client = await this.databaseService.getPoolClient();
+  /**
+   * Create a new category
+   */
+  async create(categoryData: CategoryDto): Promise<Category> {
+    const category = this.categoryRepository.create({
+      title: categoryData.title,
+      image: categoryData.image,
+      slug: categoryData.slug,
+    });
+    return this.categoryRepository.save(category);
+  }
+
+  /**
+   * Update category
+   */
+  async update(
+    id: number,
+    categoryData: CategoryDto,
+  ): Promise<Category | null> {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      await client.query('BEGIN;');
+      // Get old category for image management
+      const oldCategory = await queryRunner.manager.findOne(Category, {
+        where: { id },
+      });
 
-      const oldCategory = await this.getById(id);
-      const oldImageKey = oldCategory.image.split('/').pop();
-
-      const categoryResponse = await client.query(
-        `UPDATE categories
-         SET title = $2,
-             image = $3,
-             slug = $4
-         WHERE id = $1 RETURNING *`,
-        [id, categoryData.title, categoryData.image, categoryData.slug],
-      );
-      const categoryEntity = categoryResponse.rows[0];
-      if (!categoryEntity) {
-        throw new NotFoundException();
+      if (!oldCategory) {
+        await queryRunner.rollbackTransaction();
+        return null;
       }
 
+      // Update category
+      await queryRunner.manager.update(Category, id, {
+        title: categoryData.title,
+        image: categoryData.image,
+        slug: categoryData.slug,
+      });
+
+      // Delete old image if changed
       if (oldCategory.image !== categoryData.image) {
+        const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+        const oldImageKey = oldCategory.image.replace(`${domain}/`, '');
         await this.filesService.deleteFile(oldImageKey);
       }
 
-      await client.query('COMMIT;');
-      return this.getById(id);
-    } catch (error) {
-      await client.query('ROLLBACK;');
-      throw error;
+      await queryRunner.commitTransaction();
+
+      // Return updated category
+      return this.findById(id);
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
     } finally {
-      client.release();
+      await queryRunner.release();
     }
   }
 
-  async delete(id: number) {
-    const client = await this.databaseService.getPoolClient();
+  /**
+   * Delete category
+   */
+  async delete(id: number): Promise<boolean> {
+    const queryRunner = this.dataSource.createQueryRunner();
+
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      const category = await this.getById(id);
-      const imageKey = category.image.split('/').pop();
+      // Get category for image deletion
+      const category = await queryRunner.manager.findOne(Category, {
+        where: { id },
+      });
 
-      await client.query(
-        `UPDATE products
-         SET "categoryId" = NULL
-         WHERE "categoryId" = $1 RETURNING *`,
-        [id],
-      );
-      await client.query(
-        `UPDATE sub_categories
-         SET "categoryId" = NULL
-         WHERE "categoryId" = $1 RETURNING *`,
-        [id],
-      );
-
-      const databaseResponse = await client.query(
-        `DELETE
-         FROM categories
-         WHERE id = $1`,
-        [id],
-      );
-
-      if (databaseResponse.rowCount === 0) {
-        throw new NotFoundException();
+      if (!category) {
+        await queryRunner.rollbackTransaction();
+        return false;
       }
 
+      // Nullify categoryId in products and subcategories
+      await queryRunner.manager.update(
+        Product,
+        { categoryId: id },
+        { categoryId: null },
+      );
+      await queryRunner.manager.update(
+        SubCategory,
+        { categoryId: id },
+        { categoryId: null },
+      );
+
+      // Delete category
+      const result = await queryRunner.manager.delete(Category, id);
+
+      // Delete image file
+      const domain = this.configService.get('SELECTEL_DOMAIN_IMAGE');
+      const imageKey = category.image.replace(`${domain}/`, '');
       await this.filesService.deleteFile(imageKey);
-    } catch (error) {
-      throw error;
+
+      await queryRunner.commitTransaction();
+      return result.affected > 0;
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
     } finally {
-      client.release();
+      await queryRunner.release();
     }
   }
 }
-
-export default CategoriesRepository;

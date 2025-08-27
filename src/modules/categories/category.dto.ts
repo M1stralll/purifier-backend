@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsString, IsNotEmpty } from 'class-validator';
-import { substringDomain } from 'src/utils/substringDomain';
+import { substringDomain } from '../../utils/substringDomain';
 
 class CategoryDto {
   @IsString()
