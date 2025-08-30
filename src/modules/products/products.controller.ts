@@ -59,8 +59,8 @@ export default class ProductsController {
       subCategorySlugs,
       priceMin,
       priceMax,
-      orderBy,
       sort,
+      orderBy,
       next,
       search,
     );

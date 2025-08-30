@@ -59,6 +59,9 @@ class ProductsRepository {
       whereSqlQuery = 'WHERE ' + whereSql.join(' AND ');
     }
 
+    const allowedOrderFields = ['id', 'price', 'title', 'createdAt'];
+    const safeOrderBy = allowedOrderFields.includes(orderBy) ? orderBy : 'id';
+    
     const sqlQuery = `--sql 
         WITH selected_products
         AS (
@@ -98,7 +101,7 @@ class ProductsRepository {
                     ) AS images   
             FROM products
             ${whereSqlQuery}
-            ORDER BY ${orderBy} ${sort}
+            ORDER BY "${safeOrderBy}" ${sort}
             OFFSET ${page} ROWS
             FETCH NEXT ${limit} ROWS ONLY 
             ),

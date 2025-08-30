@@ -21,8 +21,8 @@ export class ProductsService {
       subCategorySlugs,
       priceMin,
       priceMax,
-      sort,
       orderBy,
+      sort,
       next,
     );
   }
